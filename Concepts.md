@@ -1,0 +1,73 @@
+# Concepts
+
+## What Keyseal is
+
+A workflow layer on top of SOPS. Your secrets are encrypted YAML documents committed to a Git repo, SOPS handles the cryptography, and Keyseal provides naming conventions, schema validation, and runtime output tooling. It does not implement encryption, run a server, or expose an API.
+
+## Logical names vs file paths
+
+Every secret is identified by a **logical name** - a slash-separated path without a file extension, like `production/platform/app` or `staging/infra/redis`.
+
+Internally, Keyseal maps these to file paths by joining the logical name with the configured encrypted extension (default: `.enc.yaml`):
+
+```
+production/platform/app  →  <repo_root>/production/platform/app.enc.yaml
+staging/infra/redis      →  <repo_root>/staging/infra/redis.enc.yaml
+```
+
+All commands accept logical names, not file paths. You never pass `.enc.yaml` extensions on the command line.
+
+Logical names are validated strictly: no absolute paths, no backslashes, no `.enc.` in the name, no traversal sequences, no redundant path components. The name must be a clean relative path.
+
+## Encrypted by default
+
+When you run `keyseal add`, the resulting file at `*.enc.yaml` is always ciphertext. Keyseal writes the plaintext starter document to a secure temporary file (mode `0600`), passes it to `sops encrypt --filename-override <target>`, and then atomically renames only the ciphertext output to the final path. The temporary file is removed immediately after.
+
+There is no command that writes plaintext to an `.enc.yaml` path - only `sops edit` (via `keyseal edit`) can modify the plaintext content, and it always re-encrypts on save.
+
+## Decrypted output
+
+`render --stdout` and `render --out <path>` both decrypt secrets to produce usable output. This is intentional. The point of storing secrets in Git is to be able to use them at runtime - render is the mechanism for that.
+
+The default file mode for rendered output is `0600`. The safety check in `render --out` will reject modes with group or world bits unless you pass `--force`.
+
+## Secret documents
+
+Each `.enc.yaml` file (when decrypted) must conform to the secret document schema:
+
+```yaml
+version: 1
+kind: env
+name: production/platform/app
+description: Core app secrets for production  # optional
+values:
+  APP_KEY: base64:...
+  DB_PASSWORD: hunter2
+```
+
+The `kind` field must be `env` - it is the only currently supported kind. The `values` map must not be empty by default (controlled by `validation.require_values` in `keyseal.yaml`). Every key in `values` must match the configured key pattern (default: `^[A-Z0-9_]+$`).
+
+## Render and exec
+
+`render` decrypts one or more secrets, merges their `values` maps (last document wins on conflicts), and writes the result to a file or stdout in the requested format (dotenv, JSON, or YAML).
+
+`exec` does the same merge but injects the result into the environment of a subprocess rather than writing a file. The subprocess inherits the current environment, with secret values overlaid.
+
+Neither `render` nor `exec` writes secrets to persistent storage beyond what you explicitly ask for.
+
+## What doctor is for
+
+A read-only pre-flight check. It inspects `keyseal.yaml`, `.sops.yaml`, the SOPS binary, and every `.enc.yaml` file in the repository, then reports what it finds. It never writes or modifies anything.
+
+Checks include: config validity, whether SOPS recipients are real (not placeholder), whether SOPS is installed, whether any `.enc.yaml` files are plaintext, whether every file decrypts and validates, and whether output path settings are safe.
+
+Exit code is 0 if all checks pass or warn. Exit code is 1 if any check fails. See [Doctor](Doctor) for the full check reference.
+
+## What Keyseal does not do
+
+- **No access control.** Anyone with the age private key can decrypt all files that were encrypted with it. Keyseal does not add any layer of access restriction on top of that.
+- **No secret rotation.** Keyseal does not update, expire, or rotate values.
+- **No secret server.** There is no daemon, API, or persistent process.
+- **No encryption implementation.** Keyseal has no crypto code. If SOPS is not installed, Keyseal cannot encrypt or decrypt.
+- **No Kubernetes, AWS, GCP, or Vault backend.** Keyseal works with age keys. It does not support cloud KMS or other backends that SOPS itself supports - though nothing prevents you from configuring SOPS to use those backends independently.
+- **No profiles execution.** The `profiles` section of `keyseal.yaml` is reserved for future use. It is parsed and validated but no command currently uses it.
