@@ -1,6 +1,6 @@
 # Quick Start
 
-This walks through a minimal end-to-end setup: initializing a repo, adding an encrypted secret, editing it, rendering it to a file, and running a health check.
+This walks through a minimal end-to-end setup: initializing a repo, adding an encrypted secret, editing it, inspecting the Git-backed changes, and committing the result.
 
 ## Before you start
 
@@ -53,6 +53,16 @@ creation_rules:
     age: age1abc123...,age1recovery456...
 ```
 
+If your age private key is not in SOPS's default location, set it in `keyseal.yaml`:
+
+```yaml
+sops:
+  binary: sops
+  age_key_file: /home/you/.config/sops/age/keys.txt
+```
+
+Keyseal passes this through to SOPS automatically. You do not need to prefix every command with `SOPS_AGE_KEY_FILE=...` unless you want a one-off override.
+
 ---
 
 ## 2. Add a secret
@@ -83,7 +93,29 @@ This opens `production/platform/app.enc.yaml` in SOPS's interactive editor (your
 
 ---
 
-## 4. Render to a file
+## 4. Inspect what changed
+
+```sh
+keyseal status
+keyseal status production/platform/app
+keyseal diff production/platform/app
+keyseal history production/platform/app
+keyseal history production/platform/app --oneline
+```
+
+`status` stays focused on Keyseal-managed files. `diff` and `history` take logical names, not raw file paths.
+
+When you are ready to record the change:
+
+```sh
+keyseal commit -m "Add production app secret"
+```
+
+Mutating commands also support `--commit` and `-m`. `-m` implies commit. If you want that behavior by default, set `git.auto_commit: true` in `keyseal.yaml`.
+
+---
+
+## 5. Render to a file
 
 ```sh
 keyseal render production/platform/app --out /run/secrets/app.env
@@ -107,7 +139,7 @@ When multiple secrets are merged, later files win on key conflicts.
 
 ---
 
-## 5. Run a command with secrets injected
+## 6. Run a command with secrets injected
 
 ```sh
 keyseal exec production/platform/app -- php artisan migrate
@@ -117,7 +149,7 @@ Secrets are injected as environment variables into the subprocess. They override
 
 ---
 
-## 6. Run doctor
+## 7. Run doctor
 
 ```sh
 keyseal doctor
@@ -142,6 +174,8 @@ keyseal init
 # edit .sops.yaml to add real age public keys
 keyseal add production/platform/app --template laravel
 keyseal edit production/platform/app
+keyseal status
+keyseal commit -m "Update production app secret"
 keyseal doctor
 
 # every time you need to use secrets locally

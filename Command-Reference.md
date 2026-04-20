@@ -75,6 +75,8 @@ Creates a new encrypted secret file for the given logical name.
 
 The starter document is written to a secure temporary file (mode `0600`) and passed to `sops encrypt --filename-override <target>`. Only the ciphertext is written to the final path. The temp file is removed on exit.
 
+If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path through to SOPS automatically unless `SOPS_AGE_KEY_FILE` is already set in the shell.
+
 ### Arguments
 
 | Argument | Description |
@@ -88,6 +90,9 @@ The starter document is written to a secure temporary file (mode `0600`) and pas
 | `--kind string` | `env` | Document kind. Only `env` is supported; any other value returns an error |
 | `--template string` | (empty) | Built-in template to use for the starter values |
 | `--force` | false | Overwrite an existing file |
+| `--commit` | false | Stage the new secret file and create a Git commit |
+| `-m, --message string` | (empty) | Git commit message. Implies `--commit` |
+| `--no-commit` | false | Suppress commit even when `git.auto_commit` is enabled |
 
 ### Templates
 
@@ -103,6 +108,7 @@ Available templates: `laravel`, `stripe`, `mail`, `mysql-app`. See [Templates](T
 4. Validates the document against the config's validation rules
 5. Calls `sops encrypt` via the configured binary
 6. Writes the ciphertext atomically to the target path
+7. Optionally stages only the new secret file and commits it
 
 If a SOPS creation rule does not match the target path, SOPS will error out and no file is written.
 
@@ -117,6 +123,7 @@ If a SOPS creation rule does not match the target path, SOPS will error out and 
 ```sh
 keyseal add production/platform/app
 keyseal add production/platform/mail --template mail
+keyseal add production/platform/app -m "Add production app secret"
 keyseal add staging/platform/app --template laravel --force
 ```
 
@@ -125,7 +132,7 @@ keyseal add staging/platform/app --template laravel --force
 ## edit
 
 ```
-keyseal edit <logical-name>
+keyseal edit <logical-name> [flags]
 ```
 
 Opens the encrypted file in SOPS's interactive editor. SOPS decrypts the file to a temp buffer, opens it in your `$EDITOR` (or its own default editor), and re-encrypts on save.
@@ -136,13 +143,21 @@ Opens the encrypted file in SOPS's interactive editor. SOPS decrypts the file to
 |----------|-------------|
 | `logical-name` | The logical name of the secret to edit |
 
-### No flags
+### Flags
 
-`edit` has no command-specific flags. It simply delegates to `sops <file>` with stdin/stdout/stderr attached to the current terminal.
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--commit` | false | Stage the edited secret file and create a Git commit if the file changed |
+| `-m, --message string` | (empty) | Git commit message. Implies `--commit` |
+| `--no-commit` | false | Suppress commit even when `git.auto_commit` is enabled |
 
 ### Behavior
 
 The command resolves the logical name to a file path, then runs `sops <path>`. Your terminal is attached to the sops process directly - Keyseal does not intercept or buffer the interaction.
+
+If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path through to SOPS automatically unless `SOPS_AGE_KEY_FILE` is already set in the shell.
+
+If commit behavior is enabled, Keyseal compares the encrypted file before and after SOPS exits. It only stages and commits the file if the contents actually changed.
 
 If SOPS exits with a non-zero code, `edit` returns that error wrapped with context.
 
@@ -150,6 +165,146 @@ If SOPS exits with a non-zero code, `edit` returns that error wrapped with conte
 
 ```sh
 keyseal edit production/platform/app
+keyseal edit production/platform/app --commit
+keyseal edit production/platform/app -m "Update app secret"
+```
+
+---
+
+## status
+
+```
+keyseal status [logical-name]
+```
+
+Shows Git status for Keyseal-managed files only.
+
+That includes:
+
+- encrypted secret files that match the configured encrypted extension
+- `keyseal.yaml`
+- `.sops.yaml`
+
+The output uses Git's short two-column status format (`XY path`) so staged vs unstaged changes remain visible without showing unrelated repo noise.
+
+If you pass a logical name, the output is narrowed to that single encrypted secret file.
+
+### Example
+
+```sh
+keyseal status
+keyseal status production/platform/app
+keyseal status --json
+```
+
+---
+
+## diff
+
+```
+keyseal diff <logical-name>
+```
+
+Resolves the logical name to an encrypted file path, then runs `git diff -- <file>`.
+
+### Example
+
+```sh
+keyseal diff production/platform/app
+```
+
+---
+
+## history
+
+```
+keyseal history <logical-name>
+```
+
+Resolves the logical name to an encrypted file path, then runs file-scoped Git history for that file.
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--oneline` | false | Show compact one-line Git history |
+
+### Example
+
+```sh
+keyseal history production/platform/app
+keyseal history production/platform/app --oneline
+```
+
+---
+
+## commit
+
+```
+keyseal commit [flags]
+```
+
+Stages current Keyseal-managed changes and creates a Git commit.
+
+It stages only:
+
+- encrypted secret files
+- `keyseal.yaml`
+- `.sops.yaml`
+
+It does not run `git add .`.
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `-m, --message string` | generated | Commit message. If omitted, Keyseal uses a blunt count-based default |
+
+### Behavior
+
+If no Keyseal-managed files are changed, the command fails with `nothing to commit`.
+
+### Example
+
+```sh
+keyseal commit
+keyseal commit -m "Rotate Stripe webhook secret"
+```
+
+---
+
+## rollback
+
+```
+keyseal rollback <logical-name> --to <commit> [flags]
+```
+
+Restores the encrypted file for the logical name from the specified Git commit.
+
+Rollback is Git-based file restore. Keyseal does not reconstruct decrypted state manually.
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--to string` | (required) | Git commit to restore from |
+| `--dry-run` | false | Show the target rollback without changing the working tree |
+| `--commit` | false | Stage the restored file and create a Git commit |
+| `-m, --message string` | generated | Git commit message. Implies `--commit` |
+| `--no-commit` | false | Suppress commit even when `git.auto_commit` is enabled |
+
+### Safety
+
+- If the target file has local changes, rollback fails
+- If the specified commit does not contain the file, rollback fails
+- `--dry-run` prints the intended action without modifying the working tree, even if the target file currently has local changes
+
+### Example
+
+```sh
+keyseal rollback production/platform/app --to abc1234
+keyseal rollback production/platform/app --to abc1234 --dry-run
+keyseal rollback production/platform/app --to abc1234 -m "Rollback app secret"
 ```
 
 ---
@@ -161,6 +316,8 @@ keyseal render <logical-name...> [flags]
 ```
 
 Decrypts one or more secrets, merges their `values` maps, and writes the result to a file or stdout.
+
+If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path through to SOPS automatically unless `SOPS_AGE_KEY_FILE` is already set in the shell.
 
 At least one logical name is required. Multiple names are allowed - later names win on key conflicts.
 
@@ -227,6 +384,8 @@ keyseal exec <logical-name...> -- <command...>
 ```
 
 Decrypts one or more secrets, merges their values, and injects them as environment variables into a subprocess. The `--` separator is required.
+
+If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path through to SOPS automatically unless `SOPS_AGE_KEY_FILE` is already set in the shell.
 
 ### Arguments
 

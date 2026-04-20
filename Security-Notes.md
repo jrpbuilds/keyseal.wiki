@@ -48,6 +48,8 @@ Rendered files should not be committed to the repository. Keep them in `/run/sec
 
 Git history is permanent. If a plaintext secret is ever committed - even in a commit that is later reverted - it remains in the repository's history. Doctor's plaintext detection (`schema.ParseYAMLDocument` succeeds + no SOPS metadata) helps catch this before it happens, but it only works for files currently on disk. It does not scan Git history.
 
+`keyseal rollback` restores a historical encrypted file into the working tree, but it does not rewrite history or remove a bad commit from the repository. If the problem was a plaintext commit, rollback is not enough on its own.
+
 If you suspect a plaintext commit has occurred, rotate the credentials, re-encrypt with new values, and consider whether a history rewrite is necessary for your threat model.
 
 Doctor also checks that placeholder recipients are not used in `.sops.yaml`. Encrypting with placeholder recipients produces ciphertext that cannot be decrypted - the data is effectively lost, not protected.

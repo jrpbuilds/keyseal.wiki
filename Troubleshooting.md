@@ -34,6 +34,34 @@ keyseal init
 
 ---
 
+## `not inside a Git repository`
+
+The Git-aware commands (`status`, `diff`, `history`, `commit`, `rollback`, plus commit-enabled `add` and `edit`) require that your current working directory is inside an existing Git repository.
+
+**Fix:**
+
+```sh
+git rev-parse --show-toplevel
+```
+
+If that fails, change into the correct repository or initialize one yourself with `git init`. Keyseal does not create the Git repository for you.
+
+---
+
+## `git binary not found`
+
+Keyseal shells out to the `git` binary for status, diff, history, commit, and rollback behavior.
+
+**Fix:**
+
+```sh
+git --version
+```
+
+If Git is installed in a non-standard location, ensure it is available on `PATH` before you run Keyseal.
+
+---
+
 ## Placeholder recipients in `.sops.yaml`
 
 After `keyseal init`, the generated `.sops.yaml` contains:
@@ -164,6 +192,38 @@ keyseal edit production/platform/app
 
 ---
 
+## `nothing to commit`
+
+`keyseal commit` returns this when no Keyseal-managed files currently differ from Git history.
+
+The same message can appear on `edit --commit` or `rollback --commit` when the command completed but did not leave any change to stage.
+
+**Fix:** Check the filtered status view first:
+
+```sh
+keyseal status
+```
+
+If the file is unchanged, there is nothing for Keyseal to commit.
+
+---
+
+## `target file has local changes`
+
+`keyseal rollback` refuses to overwrite a secret file that already has staged or unstaged local changes.
+
+**Fix:** Either commit or discard the local change first, then retry the rollback.
+
+To inspect the target rollback safely:
+
+```sh
+keyseal rollback production/platform/app --to <commit> --dry-run
+```
+
+`--dry-run` is preview-only and does not require the target file to be clean.
+
+---
+
 ## `keyseal doctor` exits 1 with no visible error
 
 Doctor exits 1 when any check has status `fail`. The failure is printed to stdout, not stderr. If you are running in a context that suppresses stdout, redirect it:
@@ -222,14 +282,20 @@ sha256sum -c keyseal_v0.1.0_checksums.txt --ignore-missing
 
 Your age private key is not at the location SOPS expects, or the file was encrypted with a different key.
 
-SOPS reads the age private key from `SOPS_AGE_KEY_FILE`. The default is `~/.config/sops/age/keys.txt`. Check:
+Keyseal resolves the age key path in this order:
+
+1. `SOPS_AGE_KEY_FILE` from the environment
+2. `sops.age_key_file` from `keyseal.yaml`
+3. SOPS default lookup
+
+Check:
 
 ```sh
 # check the env var
 echo $SOPS_AGE_KEY_FILE
 
-# verify the key file exists
-ls ~/.config/sops/age/keys.txt
+# inspect the configured fallback path
+grep -A2 '^sops:' keyseal.yaml
 
 # try decrypting directly with sops to isolate the issue
 sops --decrypt production/platform/app.enc.yaml

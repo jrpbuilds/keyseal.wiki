@@ -101,4 +101,6 @@ See [Configuration Reference](Configuration-Reference) for details.
 
 ## The age key file
 
-The `sops.age_key_file` field in `keyseal.yaml` is informational context - Keyseal does not read it directly. SOPS reads the age private key via the `SOPS_AGE_KEY_FILE` environment variable at runtime. The default path in `keyseal.yaml` (`~/.config/sops/age/keys.txt`) matches the SOPS default, so setting them consistently avoids confusion in `doctor` output.
+Set `sops.age_key_file` in `keyseal.yaml` to the private key path you want Keyseal to use by default. Keyseal passes that path through to SOPS automatically.
+
+If `SOPS_AGE_KEY_FILE` is already set in the shell, the environment variable wins. That makes it easy to keep a stable local default in config while still overriding it for CI or one-off commands.

@@ -4,6 +4,8 @@
 
 A workflow layer on top of SOPS. Your secrets are encrypted YAML documents committed to a Git repo, SOPS handles the cryptography, and Keyseal provides naming conventions, schema validation, and runtime output tooling. It does not implement encryption, run a server, or expose an API.
 
+Keyseal also owns the small amount of execution context needed to make SOPS predictable. In particular, it can pass the configured `sops.age_key_file` through to SOPS so a team can keep the age private key outside the repo without exporting a shell variable for every command.
+
 ## Logical names vs file paths
 
 Every secret is identified by a **logical name** - a slash-separated path without a file extension, like `production/platform/app` or `staging/infra/redis`.
@@ -19,17 +21,45 @@ All commands accept logical names, not file paths. You never pass `.enc.yaml` ex
 
 Logical names are validated strictly: no absolute paths, no backslashes, no `.enc.` in the name, no traversal sequences, no redundant path components. The name must be a clean relative path.
 
+The Git-aware commands follow the same rule. `keyseal diff production/platform/app`, `keyseal history production/platform/app`, and `keyseal rollback production/platform/app --to <commit>` all resolve through the same logical-name mapping before they invoke Git.
+
 ## Encrypted by default
 
 When you run `keyseal add`, the resulting file at `*.enc.yaml` is always ciphertext. Keyseal writes the plaintext starter document to a secure temporary file (mode `0600`), passes it to `sops encrypt --filename-override <target>`, and then atomically renames only the ciphertext output to the final path. The temporary file is removed immediately after.
 
 There is no command that writes plaintext to an `.enc.yaml` path - only `sops edit` (via `keyseal edit`) can modify the plaintext content, and it always re-encrypts on save.
 
+## Age key resolution
+
+When Keyseal invokes SOPS, the age private key path is resolved in this order:
+
+- `SOPS_AGE_KEY_FILE` from the environment
+- `sops.age_key_file` from `keyseal.yaml`
+- SOPS's own default lookup
+
+That gives you a stable project-level default in config while preserving shell-level overrides for CI or one-off commands.
+
 ## Decrypted output
 
 `render --stdout` and `render --out <path>` both decrypt secrets to produce usable output. This is intentional. The point of storing secrets in Git is to be able to use them at runtime - render is the mechanism for that.
 
 The default file mode for rendered output is `0600`. The safety check in `render --out` will reject modes with group or world bits unless you pass `--force`.
+
+## Git-backed workflow
+
+Keyseal assumes you are working inside an existing Git repository. It does not create or manage the repo for you.
+
+Git is the source of truth for:
+
+- Reviewing what changed: `keyseal status`, `keyseal status <logical-name>`, `keyseal diff`, `keyseal history`
+- Recording a change cleanly: `keyseal commit`, or `--commit` / `-m` on mutating commands
+- Restoring an older encrypted file: `keyseal rollback <logical-name> --to <commit>`
+
+Auto-commit is available but off by default. If `git.auto_commit: true` is set in `keyseal.yaml`, mutating commands commit on success unless you pass `--no-commit`. A command-line `-m` always implies commit.
+
+Rollback is file restore, not semantic reconstruction. Keyseal asks Git for the encrypted file as it existed in a previous commit and writes that version back to the working tree. If the target file has local changes, rollback refuses to overwrite it.
+
+The Git-aware commands stay scoped to Keyseal-managed files. `status <logical-name>` narrows the view to one secret, and `history --oneline` provides a compact per-secret log without exposing general repository history.
 
 ## Secret documents
 

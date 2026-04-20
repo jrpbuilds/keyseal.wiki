@@ -104,17 +104,35 @@ This uses Go 1.22 on `ubuntu-latest`.
 `.github/workflows/release.yml` runs on pushes of tags matching `v*`:
 
 1. `make check` - fmt + test + build
-2. `make dist VERSION=${GITHUB_REF_NAME} COMMIT=${GITHUB_SHA} DATE=...` - all four platform archives
-3. Publishes the archives and checksums file to a GitHub Release via `softprops/action-gh-release`
+2. Extract the matching `CHANGELOG.md` section for the tag (fails the job if not found)
+3. `make dist VERSION=${GITHUB_REF_NAME} COMMIT=${GITHUB_SHA} DATE=...` - all four platform archives
+4. Publishes the changelog section, archives, and checksums file to a GitHub Release via `softprops/action-gh-release`
 
 To cut a release:
+
+1. Add a `## vX.Y.Z` section to `CHANGELOG.md` and commit it.
+2. Tag and push:
 
 ```sh
 git tag v0.2.0
 git push origin v0.2.0
 ```
 
-The release workflow runs automatically. The resulting release will have four `.tar.gz` archives and a checksums file attached.
+The release workflow runs automatically. The resulting GitHub Release body is the `## v0.2.0` section from `CHANGELOG.md`. The release will have four `.tar.gz` archives and a checksums file attached.
+
+## Release notes
+
+Release notes are extracted directly from `CHANGELOG.md`. The workflow looks for a heading that exactly matches the tag:
+
+```
+## v0.2.0
+```
+
+Everything between that heading and the next `## ` heading becomes the release body. The heading itself is not included.
+
+**If the tag has no matching section, the release job fails** with a clear error pointing at the missing entry. Do not push a tag without a corresponding changelog section.
+
+The heading format must be `## vX.Y.Z` — no brackets, no extra text on the heading line.
 
 ## Development builds
 

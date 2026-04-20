@@ -8,6 +8,7 @@ If you already use SOPS directly, Keyseal adds:
 
 - A naming convention that maps `production/platform/app` to `production/platform/app.enc.yaml`
 - Structured secret documents with validation (`kind: env`, required fields, key format rules)
+- Git-aware status, diff, history, commit, and rollback flows for the encrypted files already in the repo
 - `render` - decrypt one or more secrets and write a merged dotenv/JSON/YAML file in one step
 - `exec` - inject secrets as environment variables into a subprocess without writing files
 - `doctor` - pre-flight checks that catch placeholder recipients, plaintext files at encrypted paths, SOPS misconfiguration, and more
@@ -31,6 +32,8 @@ Git repo  →  keyseal.yaml  →  Keyseal (workflow)  →  SOPS (encryption)  �
 ```
 
 Your encrypted files live in the repository. Keyseal knows how to find them (by logical name), how to validate their structure (via schema), and how to produce usable output from them. SOPS handles the actual encrypt/decrypt.
+
+Git is also the source of truth for change review and rollback. `status`, `diff`, and `history` stay focused on Keyseal-managed files, `commit` stages only those files, and `rollback` restores one encrypted file from a previous Git commit.
 
 ## Current status
 

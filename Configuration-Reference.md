@@ -25,6 +25,9 @@ sops:
   binary: sops
   age_key_file: ~/.config/sops/age/keys.txt
 
+git:
+  auto_commit: false
+
 defaults:
   output_format: dotenv
   output_dir: /run/secrets
@@ -88,9 +91,15 @@ sops:
 **Type:** string  
 **Default:** `"~/.config/sops/age/keys.txt"`
 
-Path to the age private key file. Keyseal does not read this file directly - it is displayed in `doctor` output as informational context. SOPS reads the age key via the `SOPS_AGE_KEY_FILE` environment variable when it decrypts or encrypts. If you set this field in `keyseal.yaml`, it should match what you have configured for SOPS.
+Path to the age private key file. Keyseal passes this through to SOPS automatically for encrypt, decrypt, edit, render, exec, and doctor operations when `SOPS_AGE_KEY_FILE` is not already set in the shell.
 
-A leading `~` is expanded to the current user's home directory for display purposes.
+Precedence is:
+
+1. `SOPS_AGE_KEY_FILE` from the environment
+2. `sops.age_key_file` from `keyseal.yaml`
+3. SOPS default behavior
+
+A leading `~` is expanded to the current user's home directory. Relative paths are resolved from the directory containing `keyseal.yaml`.
 
 ---
 
@@ -121,6 +130,28 @@ The default output directory. Currently used as reference context - `render` req
 The file mode applied to rendered output files when `--mode` is not passed to `render`. Must be a 4-character string starting with `"0"`, parseable as an octal number (e.g. `"0600"`, `"0640"`).
 
 Doctor warns if the configured mode has group or world bits set (i.e. is not owner-only). `render --out` will reject unsafe modes unless `--force` is passed.
+
+---
+
+### `git`
+
+#### `git.auto_commit`
+
+**Type:** boolean  
+**Default:** `false`
+
+Controls whether mutating commands (`add`, `edit`, `rollback`) create a Git commit automatically after they succeed.
+
+When enabled, Keyseal stages only the file touched by the command and creates a commit with a generated default message unless you provide `-m, --message`.
+
+Command-line flags take precedence:
+
+1. `-m, --message` implies commit
+2. `--commit` forces commit
+3. `--no-commit` suppresses commit
+4. `git.auto_commit` provides the default when no commit flags are passed
+
+`keyseal commit` is separate. It stages current Keyseal-managed changes and commits them regardless of `git.auto_commit`.
 
 ---
 

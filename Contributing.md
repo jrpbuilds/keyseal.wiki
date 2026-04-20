@@ -12,6 +12,7 @@ keyseal/
     doctor/                   - health check engine
     execenv/                  - subprocess runner + env merge
     fsutil/                   - atomic writes, mode checks, path validation
+    gitutil/                  - Git subprocess helpers for repo-aware workflows
     render/                   - dotenv/JSON/YAML formatters, multi-doc merge
     repo/                     - logical name ↔ file path mapping, discovery
     schema/                   - secret document struct, parser, validator
@@ -40,6 +41,11 @@ Each command is a file in `internal/cli/`:
 | `init.go` | `keyseal init` |
 | `add.go` | `keyseal add` |
 | `edit.go` | `keyseal edit` |
+| `status.go` | `keyseal status` |
+| `diff.go` | `keyseal diff` |
+| `history.go` | `keyseal history` |
+| `commit.go` | `keyseal commit` |
+| `rollback.go` | `keyseal rollback` |
 | `render.go` | `keyseal render` |
 | `exec.go` | `keyseal exec` |
 | `doctor.go` | `keyseal doctor` |
@@ -54,6 +60,8 @@ make test
 ```
 
 This runs `go test ./...`. Tests are in `_test.go` files alongside their packages. There are no separate integration test directories - the approach in existing tests is to use real temp directories with stub SOPS binaries for subprocess-touching tests.
+
+Git workflow tests follow the same pattern. `internal/gitutil/gitutil_test.go` and `internal/cli/git_workflow_test.go` create temporary Git repositories, configure a test author identity, and exercise real Git commands instead of mocking them.
 
 The stub SOPS binary pattern (used in `sopsutil` and `cli` tests) creates a small shell script in a temp directory, sets `PATH` to find it, and verifies Keyseal's behavior with controlled SOPS output. Look at `internal/cli/add_test.go` and `internal/sopsutil/sops_test.go` for the pattern.
 
@@ -82,6 +90,8 @@ This runs `fmt-check`, `test`, and `build` in sequence. It is the same sequence 
 4. Add tests in `internal/cli/<command>_test.go`
 
 Keep CLI files thin - they should parse arguments, validate flags, call internal packages, and format output. Avoid putting logic that needs to be tested in isolation directly in the command function.
+
+For Git-aware behavior, keep raw Git subprocess calls inside `internal/gitutil/`. CLI code should resolve logical names, decide which paths are relevant, and format the result, but not shell out to `git` directly.
 
 ## Adding a template
 
