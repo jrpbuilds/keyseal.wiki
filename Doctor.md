@@ -2,6 +2,8 @@
 
 `keyseal doctor` inspects your repository and reports on its health. It is non-destructive - it never writes files or modifies configuration. Exit code is 0 if all checks pass or warn; exit code is 1 if any check fails. After loading `keyseal.yaml`, doctor reports SOPS and age tool availability before deeper repository checks.
 
+For CI and release gates, use `keyseal verify`. It runs the same checks but fails on warnings as well as failures.
+
 ## Running doctor
 
 ```sh

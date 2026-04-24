@@ -10,7 +10,7 @@ Prints a single line with the version and short commit hash, then exits.
 
 ```sh
 keyseal --version
-# keyseal v0.1.0 (abc1234)
+# keyseal v1.0.0 (abc1234)
 ```
 
 This is a root-level flag, not a subcommand. For more detail, use `keyseal version`.
@@ -505,6 +505,34 @@ keyseal doctor --json | jq '.checks[] | select(.status == "fail")'
 
 ---
 
+## verify
+
+```
+keyseal verify [flags]
+```
+
+Runs the same non-mutating repository checks as `doctor`, but treats every warning as a failure. Use this in CI and release gates when placeholder files, missing age, unsafe modes, duplicate keys, or other warnings should block deployment.
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--json` | false | Emit structured JSON instead of concise text |
+
+### Exit codes
+
+- `0`: all checks passed with no warnings or failures
+- `1`: one or more checks warned or failed
+
+### Example
+
+```sh
+keyseal verify
+keyseal verify --json
+```
+
+---
+
 ## version
 
 ```
@@ -524,8 +552,8 @@ Prints build metadata.
 Without flags:
 
 ```
-keyseal v0.1.0 (abc1234)
-tag: v0.1.0
+keyseal v1.0.0 (abc1234)
+tag: v1.0.0
 commit: abc1234
 built: 2026-04-19T13:10:00Z
 ```
@@ -533,7 +561,7 @@ built: 2026-04-19T13:10:00Z
 With `--short`:
 
 ```
-v0.1.0
+v1.0.0
 ```
 
 For builds without a Git tag, `Version` is `"dev"`. For builds without a known commit, the commit is `"unknown"` and is omitted from the one-line format.

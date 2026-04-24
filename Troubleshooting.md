@@ -38,6 +38,8 @@ Then rerun:
 keyseal doctor
 ```
 
+`keyseal verify` treats this warning as a failure by design. Fix or explicitly accept the local setup before using verify as a release gate.
+
 ---
 
 ## `keyseal.yaml not found in <cwd>; run keyseal init first`
@@ -299,14 +301,14 @@ If you build without `make build` (e.g. `go build ./cmd/keyseal`), the ldflags t
 Each release archive contains the binary, `README.md`, and `LICENSE` in a top-level directory named after the archive. Extract with:
 
 ```sh
-tar xzf keyseal_v0.1.0_linux_amd64.tar.gz
-# produces: keyseal_v0.1.0_linux_amd64/keyseal
+tar xzf keyseal_v1.0.0_linux_amd64.tar.gz
+# produces: keyseal_v1.0.0_linux_amd64/keyseal
 ```
 
 Verify the checksum before using the binary:
 
 ```sh
-sha256sum -c keyseal_v0.1.0_checksums.txt --ignore-missing
+sha256sum -c keyseal_v1.0.0_checksums.txt --ignore-missing
 ```
 
 ---

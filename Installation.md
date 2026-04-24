@@ -36,12 +36,12 @@ Each archive contains the `keyseal` binary, `README.md`, and `LICENSE`.
 
 ```sh
 # example: linux amd64
-curl -LO https://github.com/Barkway-app/keyseal/releases/download/v0.1.0/keyseal_v0.1.0_linux_amd64.tar.gz
-tar xzf keyseal_v0.1.0_linux_amd64.tar.gz
+curl -LO https://github.com/Barkway-app/keyseal/releases/download/v1.0.0/keyseal_v1.0.0_linux_amd64.tar.gz
+tar xzf keyseal_v1.0.0_linux_amd64.tar.gz
 sudo mv keyseal /usr/local/bin/
 
 # verify checksum before moving the binary
-sha256sum -c keyseal_v0.1.0_checksums.txt --ignore-missing
+sha256sum -c keyseal_v1.0.0_checksums.txt --ignore-missing
 ```
 
 ---
@@ -54,7 +54,7 @@ cd keyseal
 make build
 ```
 
-The binary lands at `./bin/keyseal`. The build embeds version metadata from Git tags and the current HEAD commit. A clean tag produces a version string like `v0.1.0 (abc1234)`; a build with no tags produces `dev (abc1234)`.
+The binary lands at `./bin/keyseal`. The build embeds version metadata from Git tags and the current HEAD commit. A clean tag produces a version string like `v1.0.0 (abc1234)`; a build with no tags produces `dev (abc1234)`.
 
 To install it system-wide:
 
@@ -71,15 +71,15 @@ sudo cp ./bin/keyseal /usr/local/bin/
 keyseal --version
 
 # expected output format:
-# keyseal v0.1.0 (abc1234)
+# keyseal v1.0.0 (abc1234)
 ```
 
 For a more detailed version output:
 
 ```sh
 keyseal version
-# keyseal v0.1.0 (abc1234)
-# tag: v0.1.0
+# keyseal v1.0.0 (abc1234)
+# tag: v1.0.0
 # commit: abc1234
 # built: 2026-04-19T13:10:00Z
 ```

@@ -127,8 +127,8 @@ keyseal add production/platform/app --template doesnotexist
 
 ---
 
-## Treating templates as production-ready
+## Treating Templates as Starter Scaffolding
 
-None of these templates are production-ready. They are scaffolding. The `laravel` template uses `127.0.0.1` for `DB_HOST`, which is unlikely to be correct for any real deployment. The `mail` template uses `smtp.example.com`. The `stripe` template uses `sk_live_REPLACE_ME`.
+Templates are starter scaffolding, not finished secrets. The `laravel` template uses `127.0.0.1` for `DB_HOST`, which is unlikely to be correct for every deployment. The `mail` template uses `smtp.example.com`. The `stripe` template uses `sk_live_REPLACE_ME`.
 
 After running `keyseal add --template <name>`, always run `keyseal edit <logical>` to replace placeholder values with real credentials before the file is deployed or used.

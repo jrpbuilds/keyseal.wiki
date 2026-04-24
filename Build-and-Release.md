@@ -14,7 +14,7 @@ COMMIT   ?= $(shell git rev-parse --short HEAD || echo unknown)
 DATE     ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ" || echo unknown)
 ```
 
-On a clean tagged commit, `VERSION` resolves to something like `v0.1.0`. On a development build without a tag, it falls back to `dev`. The commit hash and build date are embedded unconditionally.
+On a clean tagged commit, `VERSION` resolves to something like `v1.0.0`. On a development build without a tag, it falls back to `dev`. The commit hash and build date are embedded unconditionally.
 
 The build cache is written to `.cache/go-build/` by default (controlled by the exported `GOCACHE` variable).
 
@@ -50,12 +50,12 @@ Each platform produces a `.tar.gz` archive containing:
 - `README.md`
 - `LICENSE`
 
-Archives land in `dist/` with names like `keyseal_v0.1.0_linux_amd64.tar.gz`.
+Archives land in `dist/` with names like `keyseal_v1.0.0_linux_amd64.tar.gz`.
 
 A checksum file is generated alongside the archives:
 
 ```
-dist/keyseal_v0.1.0_checksums.txt
+dist/keyseal_v1.0.0_checksums.txt
 ```
 
 This uses `sha256sum` on Linux or `shasum -a 256` on macOS. The checksum file covers all `.tar.gz` archives in `dist/`.
@@ -65,7 +65,7 @@ The `dist/` directory is removed and recreated at the start of each `dist` run, 
 You can override the version, commit, and date:
 
 ```sh
-make dist VERSION=v0.2.0 COMMIT=abc1234 DATE=2026-04-20T00:00:00Z
+make dist VERSION=v1.0.0 COMMIT=abc1234 DATE=2026-04-24T00:00:00Z
 ```
 
 ## Version stamping
@@ -114,18 +114,18 @@ To cut a release:
 2. Tag and push:
 
 ```sh
-git tag v0.2.0
-git push origin v0.2.0
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
-The release workflow runs automatically. The resulting GitHub Release body is the `## v0.2.0` section from `CHANGELOG.md`. The release will have four `.tar.gz` archives and a checksums file attached.
+The release workflow runs automatically. The resulting GitHub Release body is the `## v1.0.0` section from `CHANGELOG.md`. The release will have four `.tar.gz` archives and a checksums file attached.
 
 ## Release notes
 
 Release notes are extracted directly from `CHANGELOG.md`. The workflow looks for a heading that exactly matches the tag:
 
 ```
-## v0.2.0
+## v1.0.0
 ```
 
 Everything between that heading and the next `## ` heading becomes the release body. The heading itself is not included.

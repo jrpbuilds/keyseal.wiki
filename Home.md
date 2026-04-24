@@ -13,6 +13,7 @@ If you already use SOPS directly, Keyseal adds:
 - `render` - decrypt one or more secrets and write a merged dotenv/JSON/YAML file in one step
 - `exec` - inject secrets as environment variables into a subprocess without writing files
 - `doctor` - pre-flight checks that catch placeholder recipients, plaintext files at encrypted paths, SOPS misconfiguration, and more
+- `verify` - strict CI checks that fail on doctor warnings as well as failures
 
 ## What it is not
 
@@ -38,7 +39,7 @@ Git is also the source of truth for change review and rollback. `status`, `diff`
 
 ## Current status
 
-The project is under active development and not yet suitable for production use. The core workflow is functional and the schema is stable at version 1. The `profiles` configuration section is parsed and validated but not yet executed by any command. Only `kind: env` is supported.
+Keyseal is production-ready for Barkway's Git-backed SOPS secret workflow. The v1 `keyseal.yaml` configuration contract and `kind: env` secret document shape are stable. The `profiles` configuration section is parsed and validated but not yet executed by any command. Only `kind: env` is supported.
 
 ## Navigation
 

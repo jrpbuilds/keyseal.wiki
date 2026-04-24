@@ -51,6 +51,7 @@ Each command is a file in `internal/cli/`:
 | `render.go` | `keyseal render` |
 | `exec.go` | `keyseal exec` |
 | `doctor.go` | `keyseal doctor` |
+| `verify.go` | `keyseal verify` |
 | `version.go` | `keyseal version` |
 
 Adding a new command means: add a file in `internal/cli/`, register it in `root.go`'s `Execute()` function, and put the business logic in an appropriate `internal/` package.
