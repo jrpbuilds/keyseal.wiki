@@ -4,7 +4,7 @@
 
 A workflow layer on top of SOPS. Your secrets are encrypted YAML documents committed to a Git repo, SOPS handles the cryptography, and Keyseal provides naming conventions, schema validation, and runtime output tooling. It does not implement encryption, run a server, or expose an API.
 
-Keyseal also owns the small amount of execution context needed to make SOPS predictable. In particular, it can pass the configured `sops.age_key_file` through to SOPS so a team can keep the age private key outside the repo without exporting a shell variable for every command.
+Keyseal also owns the small amount of execution context needed to make SOPS predictable. In particular, it can pass the configured `sops.age_key_file` through to SOPS so a team can keep the age private key outside the repo without exporting a shell variable for every command. SOPS-backed commands check `sops.binary` before decrypting or mutating files, and doctor warns if the configured `sops.age_binary` is unavailable.
 
 ## Logical names vs file paths
 
@@ -54,8 +54,11 @@ Git is the source of truth for:
 - Reviewing what changed: `keyseal status`, `keyseal status <logical-name>`, `keyseal diff`, `keyseal history`
 - Recording a change cleanly: `keyseal commit`, or `--commit` / `-m` on mutating commands
 - Restoring an older encrypted file: `keyseal rollback <logical-name> --to <commit>`
+- Syncing recipients from `.sops.yaml`: `keyseal updatekeys <logical-name>` or `keyseal updatekeys --all`
 
-Auto-commit is available but off by default. If `git.auto_commit: true` is set in `keyseal.yaml`, mutating commands commit on success unless you pass `--no-commit`. A command-line `-m` always implies commit.
+Auto-commit is available but off by default. If `git.auto_commit: true` is set in `keyseal.yaml`, mutating commands that support config-driven commits commit on success unless you pass `--no-commit`. A command-line `-m` always implies commit. `updatekeys` is explicit-only: it commits only when you pass `--commit` or `-m`.
+
+`updatekeys` calls SOPS to refresh file recipients from `.sops.yaml`. It does not rotate secret values or the SOPS data encryption key.
 
 Rollback is file restore, not semantic reconstruction. Keyseal asks Git for the encrypted file as it existed in a previous commit and writes that version back to the working tree. If the target file has local changes, rollback refuses to overwrite it.
 
@@ -87,7 +90,7 @@ Neither `render` nor `exec` writes secrets to persistent storage beyond what you
 
 ## What doctor is for
 
-A read-only pre-flight check. It inspects `keyseal.yaml`, `.sops.yaml`, the SOPS binary, and every `.enc.yaml` file in the repository, then reports what it finds. It never writes or modifies anything.
+A read-only pre-flight check. It inspects `keyseal.yaml`, the SOPS and age binaries, `.sops.yaml`, and every `.enc.yaml` file in the repository, then reports what it finds. It never writes or modifies anything.
 
 Checks include: config validity, whether SOPS recipients are real (not placeholder), whether SOPS is installed, whether any `.enc.yaml` files are plaintext, whether every file decrypts and validates, and whether output path settings are safe.
 

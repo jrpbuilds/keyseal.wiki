@@ -20,7 +20,7 @@ If you need to inspect the document schema before encrypting, read [Secret File 
 
 ## Is Keyseal production-ready?
 
-Not yet. The project is under active development. The core workflow (init, add, edit, render, exec, doctor) is functional and the schema is stable, but the README explicitly marks it as not production-ready.
+Not yet. The project is under active development. The core workflow (init, add, edit, updatekeys, render, exec, doctor) is functional and the schema is stable, but the README explicitly marks it as not production-ready.
 
 The `profiles` section of `keyseal.yaml` is not executed by any command yet. If you are depending on that feature, it is not available in the current implementation.
 

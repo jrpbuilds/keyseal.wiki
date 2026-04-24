@@ -155,6 +155,8 @@ Opens the encrypted file in SOPS's interactive editor. SOPS decrypts the file to
 
 The command resolves the logical name to a file path, then runs `sops <path>`. Your terminal is attached to the sops process directly - Keyseal does not intercept or buffer the interaction.
 
+If the target file already exists but is empty or whitespace-only, Keyseal first bootstraps it with the standard encrypted starter document so SOPS has valid content to edit.
+
 If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path through to SOPS automatically unless `SOPS_AGE_KEY_FILE` is already set in the shell.
 
 If commit behavior is enabled, Keyseal compares the encrypted file before and after SOPS exits. It only stages and commits the file if the contents actually changed.
@@ -167,6 +169,57 @@ If SOPS exits with a non-zero code, `edit` returns that error wrapped with conte
 keyseal edit production/platform/app
 keyseal edit production/platform/app --commit
 keyseal edit production/platform/app -m "Update app secret"
+```
+
+---
+
+## updatekeys
+
+```
+keyseal updatekeys [logical-name...] [flags]
+```
+
+Runs `sops updatekeys` for Keyseal-managed encrypted files so their recipients match the current `.sops.yaml` creation rules.
+
+This command syncs recipients only. It does not rotate secret values and does not rotate the SOPS data encryption key.
+
+### Arguments
+
+| Argument | Description |
+|----------|-------------|
+| `logical-name...` | One or more secrets to update. Omit only when using `--all` |
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--all` | false | Discover every encrypted file under `repository.root` |
+| `--yes` | false | Pass `-y` to `sops updatekeys` for non-interactive confirmation |
+| `--commit` | false | Stage changed encrypted files and create a Git commit if the full batch succeeds |
+| `-m, --message string` | (empty) | Git commit message. Implies `--commit` |
+
+### Behavior
+
+Before changing files, Keyseal validates `keyseal.yaml`, `repository.root`, `.sops.yaml`, SOPS recipient readiness, placeholder recipients, and the configured SOPS binary.
+
+For each target file:
+
+- empty or whitespace-only placeholder files are skipped
+- missing files fail
+- non-empty plaintext files at encrypted paths fail
+- encrypted files run through `sops updatekeys`
+
+The command continues after per-file failures, prints a final summary, and exits non-zero if any file failed. If commit behavior is enabled, Keyseal commits only when the whole batch succeeded and at least one file changed.
+
+Unlike `add`, `edit`, and `rollback`, `updatekeys` does not honor `git.auto_commit`; commits are explicit only.
+
+### Example
+
+```sh
+keyseal updatekeys production/platform/app
+keyseal updatekeys production/platform/app staging/platform/app --yes
+keyseal updatekeys --all --yes
+keyseal updatekeys --all --yes -m "Sync SOPS recipients"
 ```
 
 ---
@@ -320,6 +373,7 @@ Decrypts one or more secrets, merges their `values` maps, and writes the result 
 If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path through to SOPS automatically unless `SOPS_AGE_KEY_FILE` is already set in the shell.
 
 At least one logical name is required. Multiple names are allowed - later names win on key conflicts.
+Empty or whitespace-only `.enc.yaml` files are treated as uninitialized placeholders and skipped. If every requested file is an empty placeholder, `render` fails with a clear error instead of producing empty output.
 
 ### Flags
 
@@ -397,10 +451,13 @@ At least one logical name before `--` and at least one command token after `--`.
 
 ### Behavior
 
-1. Decrypts and merges the named secrets
-2. Merges secret values with the current environment (`os.Environ()`): secrets override any matching keys in the parent environment; all other parent environment variables are inherited
-3. Runs the command with the merged environment, with stdin/stdout/stderr attached to the current terminal
-4. If the subprocess exits non-zero, `exec` exits with the same code (no error message is printed)
+1. Classifies the named files first: empty or whitespace-only placeholders are skipped, non-empty files without SOPS metadata fail immediately as plaintext-at-encrypted-path errors
+2. Decrypts and merges the remaining usable secrets
+3. Merges secret values with the current environment (`os.Environ()`): secrets override any matching keys in the parent environment; all other parent environment variables are inherited
+4. Runs the command with the merged environment, with stdin/stdout/stderr attached to the current terminal
+5. If the subprocess exits non-zero, `exec` exits with the same code (no error message is printed)
+
+If every requested file is an empty placeholder, `exec` fails with a clear error instead of launching the child process with no secret values.
 
 ### Example
 
@@ -424,6 +481,8 @@ keyseal doctor [flags]
 ```
 
 Runs health checks against the repository and reports findings. See [Doctor](Doctor) for detailed coverage of each check.
+
+Doctor validates config, SOPS availability, age availability warnings, `.sops.yaml` readiness, repository layout, plaintext mistakes, placeholder files, and decrypted document shape.
 
 ### Flags
 

@@ -1,6 +1,6 @@
 # Doctor
 
-`keyseal doctor` inspects your repository and reports on its health. It is non-destructive - it never writes files or modifies configuration. Exit code is 0 if all checks pass or warn; exit code is 1 if any check fails.
+`keyseal doctor` inspects your repository and reports on its health. It is non-destructive - it never writes files or modifies configuration. Exit code is 0 if all checks pass or warn; exit code is 1 if any check fails. After loading `keyseal.yaml`, doctor reports SOPS and age tool availability before deeper repository checks.
 
 ## Running doctor
 
@@ -11,17 +11,18 @@ keyseal doctor
 Text output:
 
 ```
-doctor summary: 9 ok, 0 warning(s), 0 failure(s), 0 skipped
-[ok] keyseal config: keyseal.yaml loaded and valid
-[ok] sops config: .sops.yaml loaded; 2 creation rules
-[ok] sops creation rules: 2 of 2 rules have usable recipients
-[ok] sops placeholder check: no placeholder recipients detected
-[ok] repository root: .
-[ok] output path safety: file mode 0600 is owner-only
-[ok] output paths: no relative output paths detected
-[ok] repo artifacts: no unexpected artifacts in repository root
-[ok] sops binary: /usr/local/bin/sops (version: 3.8.1)
-[ok] secret files: 3 encrypted file(s) discovered
+doctor summary: 11 ok, 0 warning(s), 0 failure(s), 0 skipped
+[OK] sops binary: SOPS binary is available
+[OK] age binary: age binary is available
+[OK] keyseal.yaml: Parsed and validated keyseal.yaml
+[OK] .sops.yaml: Parsed .sops.yaml
+[OK] .sops.yaml creation rules: 2 creation rule(s) include recipient material
+[OK] .sops.yaml placeholders: No obvious placeholder recipients were found in .sops.yaml
+[OK] repository.root: repository.root resolves to a directory
+[OK] defaults.file_mode: defaults.file_mode 0600 is owner-only
+[OK] render output paths: Configured render output paths look sane
+[OK] repo artifacts: No obvious generated artifacts were found in the repository root
+[OK] secret discovery: Discovered 3 encrypted secret file(s)
 ...
 ```
 
@@ -128,6 +129,29 @@ age-keygen -o ~/.config/sops/age/keys.txt
 
 ---
 
+### sops binary
+
+**What it checks:** Whether `sops.binary` resolves and runs `sops --version`.
+
+**Fail conditions:**
+- The configured binary is not on `PATH` and is not a valid explicit path
+- The binary exists but cannot execute `--version`
+
+If this check fails, secret decrypt validation is skipped. SOPS-backed commands such as `add`, `edit`, `render`, `exec`, and `updatekeys` also fail early with a clear tool error.
+
+---
+
+### age binary
+
+**What it checks:** Whether `sops.age_binary` resolves and runs `age --version`.
+
+**Warn conditions:**
+- The configured age binary is missing or cannot execute `--version`
+
+This is a warning, not a failure, because SOPS may still be able to operate depending on your backend and local setup. The default Keyseal `.sops.yaml` uses age recipients, so the warning is intentionally visible.
+
+---
+
 ### repository root
 
 **What it checks:** Whether `repository.root` (from `keyseal.yaml`) exists as a directory.
@@ -172,24 +196,6 @@ Doctor warns rather than fails - having a non-strict default mode is a configura
 
 Neither of these causes a failure - they are hygiene warnings. Compiled binaries and dist archives should not be committed to the repository.
 
----
-
-### sops binary
-
-**What it checks:** Whether the configured SOPS binary is available and executable.
-
-**Fail conditions:**
-- Binary not found on `PATH` (or not at the configured path)
-
-**Warn conditions:**
-- Binary is found and runs, but `sops --version` produces no output
-
-**Details on pass:** reports the resolved binary path and the version string from `sops --version`.
-
-If the binary check fails, all decrypt-based secret validation is skipped.
-
----
-
 ### secret files
 
 **What it checks:** Counts the encrypted files discovered under `repository.root`.
@@ -210,11 +216,12 @@ For each discovered file, doctor runs:
 
 1. **Logical name mapping:** verifies `PathToLogicalName` succeeds (path maps to a valid logical name that does not escape the repo root)
 2. **Round-trip validation:** verifies `LogicalNameToPath` of the mapped name produces the original path
-3. **Plaintext detection:** if the file parses as a valid `EnvSecretDocument` AND does not contain SOPS metadata, it is flagged as `FAIL: appears to be plaintext rather than SOPS-encrypted content`
-4. **Decrypt (if SOPS available):** calls `sops --decrypt <file>`; failure is reported as `FAIL` with up to 3 lines of SOPS error output
-5. **Schema parse:** checks decrypted output is valid YAML with the expected document structure
-6. **Validate:** checks all fields and key patterns against config validation rules
-7. **Duplicate key check:** if any duplicate keys in `values`, reports `WARN` listing the duplicates
+3. **Empty placeholder detection:** if the file is empty or whitespace-only, it is reported as `WARN` and decrypt/schema validation are skipped
+4. **Plaintext detection:** if the file is non-empty and does not contain SOPS metadata, it is flagged as `FAIL` because non-empty plaintext at an encrypted path must not be ignored
+5. **Decrypt (if SOPS available):** calls `sops --decrypt <file>`; failure is reported as `FAIL` with up to 3 lines of SOPS error output
+6. **Schema parse:** checks decrypted output is valid YAML with the expected document structure
+7. **Validate:** checks all fields and key patterns against config validation rules
+8. **Duplicate key check:** if any duplicate keys in `values`, reports `WARN` listing the duplicates
 
 If SOPS is not available (binary check failed), decrypt and subsequent steps are skipped and reported as `skip`.
 
@@ -228,8 +235,10 @@ If SOPS is not available (binary check failed), decrypt and subsequent steps are
 | `keyseal.yaml` invalid | Check the error message; usually a wrong `version`, bad `file_mode`, or invalid regexp |
 | `.sops.yaml` missing | Run `keyseal init` or create `.sops.yaml` manually |
 | Placeholder recipients | Replace `age1REPLACE_ME` values in `.sops.yaml` with real age public keys |
+| Empty placeholder file | Populate it with `keyseal edit <logical-name>` or recreate it with `keyseal add <logical-name>` |
 | Plaintext at `.enc.yaml` path | Re-encrypt: `rm <file>; keyseal add <logical-name>`, then edit with `keyseal edit` |
 | SOPS binary not found | Install sops or set `sops.binary` to the correct path in `keyseal.yaml` |
+| age binary warning | Install age or set `sops.age_binary` to the correct path in `keyseal.yaml` |
 | `sops` decrypt fails | Check that your age private key is at the expected path and you have access to the key |
 | Unsafe file mode | Update `defaults.file_mode` in `keyseal.yaml` to `"0600"` or use `--force` deliberately |
 | Relative output path | Use an absolute path in `defaults.output_dir` |

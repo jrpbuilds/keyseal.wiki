@@ -2,7 +2,7 @@
 
 ## `sops: command not found` or SOPS binary error
 
-Every operation that touches secret files calls the `sops` binary. If it is not on your `PATH`, those operations will fail.
+Every operation that touches secret files calls the `sops` binary. If it is not on your `PATH` or configured with a valid explicit path, SOPS-backed commands fail before decrypting or mutating files.
 
 **Fix:** Install SOPS and verify it works:
 
@@ -15,6 +15,27 @@ If SOPS is installed to a non-standard location, point Keyseal to it in `keyseal
 ```yaml
 sops:
   binary: /usr/local/bin/sops
+```
+
+Then rerun `keyseal doctor`.
+
+---
+
+## age binary warning
+
+Doctor warns when `sops.age_binary` cannot be found or cannot run `--version`.
+
+This does not fail doctor because SOPS may still be able to encrypt and decrypt depending on your backend. For the default age-based `.sops.yaml`, install age or point Keyseal at the right binary:
+
+```yaml
+sops:
+  age_binary: /usr/local/bin/age
+```
+
+Then rerun:
+
+```sh
+keyseal doctor
 ```
 
 ---
@@ -36,7 +57,7 @@ keyseal init
 
 ## `not inside a Git repository`
 
-The Git-aware commands (`status`, `diff`, `history`, `commit`, `rollback`, plus commit-enabled `add` and `edit`) require that your current working directory is inside an existing Git repository.
+The Git-aware commands (`status`, `diff`, `history`, `commit`, `rollback`, plus commit-enabled `add`, `edit`, and `updatekeys`) require that your current working directory is inside an existing Git repository.
 
 **Fix:**
 
@@ -50,7 +71,7 @@ If that fails, change into the correct repository or initialize one yourself wit
 
 ## `git binary not found`
 
-Keyseal shells out to the `git` binary for status, diff, history, commit, and rollback behavior.
+Keyseal shells out to the `git` binary for status, diff, history, commit, rollback, and `updatekeys --commit` behavior.
 
 **Fix:**
 
@@ -108,10 +129,10 @@ echo "production/platform/app.enc.yaml" | grep -E "production/platform/.*\.enc\.
 Doctor will report:
 
 ```
-[fail] production/platform/app.enc.yaml: appears to be plaintext rather than SOPS-encrypted content
+[fail] production/platform/app.enc.yaml: is non-empty plaintext at an encrypted path
 ```
 
-This means the file at that path is valid YAML that matches the secret document schema but has no SOPS metadata. It was never actually encrypted.
+This means the file at that path contains non-empty content but has no SOPS metadata. Keyseal treats that as a plaintext-at-encrypted-path failure even if the content is malformed, because non-empty plaintext secret content must not be ignored.
 
 **How this happens:** The file was written manually or copied from an example without going through `keyseal add` or `sops encrypt`.
 
@@ -128,6 +149,18 @@ keyseal edit production/platform/app
 ```
 
 Do not commit a plaintext `.enc.yaml` file to the repository.
+
+---
+
+## Empty or whitespace-only `.enc.yaml` placeholder file
+
+Doctor will report a warning and skip decrypt validation for an empty or whitespace-only `.enc.yaml` file.
+
+This is meant for uninitialized placeholder files that exist in the tree but have not been populated yet.
+
+`keyseal render` and `keyseal exec` will skip these files when other requested secrets are usable. If every requested secret is an empty placeholder, the command fails with a clear error instead of silently producing empty output.
+
+`keyseal edit <logical-name>` can bootstrap the empty file with an encrypted starter document and then open it in SOPS.
 
 ---
 
@@ -196,7 +229,7 @@ keyseal edit production/platform/app
 
 `keyseal commit` returns this when no Keyseal-managed files currently differ from Git history.
 
-The same message can appear on `edit --commit` or `rollback --commit` when the command completed but did not leave any change to stage.
+The same message can appear on `edit --commit`, `rollback --commit`, or `updatekeys --commit` when the command completed but did not leave any change to stage.
 
 **Fix:** Check the filtered status view first:
 

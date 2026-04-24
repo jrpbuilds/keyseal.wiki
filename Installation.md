@@ -2,14 +2,14 @@
 
 ## Prerequisites
 
-**SOPS** must be installed and on your `PATH`. Keyseal delegates all encryption and decryption to the SOPS binary - it does not implement cryptography itself. Install SOPS from the [official releases](https://github.com/getsops/sops/releases) or via your package manager.
+**SOPS** must be installed and on your `PATH`, or configured with `sops.binary` in `keyseal.yaml`. Keyseal delegates all encryption and decryption to the SOPS binary - it does not implement cryptography itself. Install SOPS from the [official releases](https://github.com/getsops/sops/releases) or via your package manager.
 
 ```sh
 # verify sops is available
 sops --version
 ```
 
-**age** (the key type) is required if you are using age-based encryption, which is what Keyseal's default `.sops.yaml` template assumes. Install age from [github.com/FiloSottile/age](https://github.com/FiloSottile/age) or via your package manager.
+**age** (the key type) is recommended if you are using age-based encryption, which is what Keyseal's default `.sops.yaml` template assumes. SOPS performs runtime encryption and decryption, but the age CLI is commonly needed to generate and inspect keys. Doctor warns when the configured `sops.age_binary` is unavailable.
 
 ```sh
 # verify age is available (needed for key generation, not for runtime decrypt if sops handles it)
@@ -96,6 +96,13 @@ sops:
 ```
 
 See [Configuration Reference](Configuration-Reference) for details.
+
+If age is installed outside `PATH`, configure it too:
+
+```yaml
+sops:
+  age_binary: /usr/local/bin/age
+```
 
 ---
 

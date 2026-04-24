@@ -16,7 +16,8 @@ keyseal/
     render/                   - dotenv/JSON/YAML formatters, multi-doc merge
     repo/                     - logical name ↔ file path mapping, discovery
     schema/                   - secret document struct, parser, validator
-    sopsutil/                 - SOPS subprocess wrappers (encrypt/decrypt/edit/version)
+    sopsconfig/               - .sops.yaml readiness inspection shared by doctor and updatekeys
+    sopsutil/                 - SOPS subprocess wrappers (encrypt/decrypt/edit/updatekeys/version)
     templates/                - built-in starter documents
   examples/
     keyseal.yaml              - reference config
@@ -45,6 +46,7 @@ Each command is a file in `internal/cli/`:
 | `diff.go` | `keyseal diff` |
 | `history.go` | `keyseal history` |
 | `commit.go` | `keyseal commit` |
+| `updatekeys.go` | `keyseal updatekeys` |
 | `rollback.go` | `keyseal rollback` |
 | `render.go` | `keyseal render` |
 | `exec.go` | `keyseal exec` |
@@ -120,7 +122,7 @@ The schema version is currently `1`. If you introduce breaking changes to the sc
 
 ## Changing doctor checks
 
-Doctor logic is split between `internal/doctor/doctor.go` (check functions) and `internal/doctor/model.go` (types and rendering). The SOPS config inspection is in `internal/doctor/sops_yaml.go`.
+Doctor logic is split between `internal/doctor/doctor.go` (check functions) and `internal/doctor/model.go` (types and rendering). Shared SOPS config inspection is in `internal/sopsconfig/`, and external binary probing is in `internal/toolcheck/`.
 
 Each check appends `CheckResult` values to the `result` via helper functions like `appendOK`, `appendWarn`, `appendFail`. The `name` field on a result is what appears in text and JSON output.
 

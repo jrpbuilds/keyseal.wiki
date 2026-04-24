@@ -23,6 +23,7 @@ repository:
 
 sops:
   binary: sops
+  age_binary: age
   age_key_file: ~/.config/sops/age/keys.txt
 
 git:
@@ -79,11 +80,25 @@ The suffix appended to logical names to form file paths. Must start with `"."` a
 **Type:** string  
 **Default:** `"sops"`
 
-Name or full path of the SOPS binary. Keyseal shells out to this for every encrypt, decrypt, and edit operation. If `sops` is on your `PATH`, the default value works. If SOPS is installed to a non-standard location, set this to the absolute path.
+Name or full path of the SOPS binary. Keyseal shells out to this for every encrypt, decrypt, edit, render, exec, updatekeys, and decrypt validation operation. If `sops` is on your `PATH`, the default value works. If SOPS is installed to a non-standard location, set this to the absolute path.
 
 ```yaml
 sops:
   binary: /usr/local/bin/sops
+```
+
+SOPS-backed commands check this binary before decrypting or mutating files so missing tools fail early with a clear error.
+
+#### `sops.age_binary`
+
+**Type:** string  
+**Default:** `"age"`
+
+Name or full path of the age binary. Keyseal does not call age for normal encryption or decryption; SOPS handles that. Doctor checks this value and warns if it is missing because the default `.sops.yaml` template uses age recipients and teams often need the age CLI for key generation.
+
+```yaml
+sops:
+  age_binary: /usr/local/bin/age
 ```
 
 #### `sops.age_key_file`

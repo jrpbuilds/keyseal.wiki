@@ -58,6 +58,7 @@ If your age private key is not in SOPS's default location, set it in `keyseal.ya
 ```yaml
 sops:
   binary: sops
+  age_binary: age
   age_key_file: /home/you/.config/sops/age/keys.txt
 ```
 
@@ -158,8 +159,10 @@ keyseal doctor
 Doctor checks your configuration, SOPS setup, and all discovered `.enc.yaml` files. Common things it catches:
 
 - Placeholder recipients still in `.sops.yaml`
+- Empty placeholder `.enc.yaml` files that still need to be populated
 - Plaintext files at `.enc.yaml` paths (file was never actually encrypted)
 - SOPS binary missing or not executable
+- age binary missing or not executable (warning)
 - `keyseal.yaml` invalid or missing
 
 Fix whatever it reports before committing secrets. See [Doctor](Doctor) for the full breakdown.
@@ -177,6 +180,9 @@ keyseal edit production/platform/app
 keyseal status
 keyseal commit -m "Update production app secret"
 keyseal doctor
+
+# when .sops.yaml recipients change later, sync encrypted files
+keyseal updatekeys --all --yes
 
 # every time you need to use secrets locally
 keyseal exec production/platform/app -- your-command
