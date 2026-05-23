@@ -17,7 +17,7 @@ keyseal/
     repo/                     - logical name ↔ file path mapping, discovery
     schema/                   - secret document struct, parser, validator
     sopsconfig/               - .sops.yaml readiness inspection shared by doctor and updatekeys
-    sopsutil/                 - SOPS subprocess wrappers (encrypt/decrypt/edit/updatekeys/version)
+    sopsutil/                 - SOPS library decrypt + subprocess wrappers (encrypt/edit/updatekeys/version)
     templates/                - built-in starter documents
   examples/
     keyseal.yaml              - reference config
@@ -66,7 +66,7 @@ This runs `go test ./...`. Tests are in `_test.go` files alongside their package
 
 Git workflow tests follow the same pattern. `internal/gitutil/gitutil_test.go` and `internal/cli/git_workflow_test.go` create temporary Git repositories, configure a test author identity, and exercise real Git commands instead of mocking them.
 
-The stub SOPS binary pattern (used in `sopsutil` and `cli` tests) creates a small shell script in a temp directory, sets `PATH` to find it, and verifies Keyseal's behavior with controlled SOPS output. Look at `internal/cli/add_test.go` and `internal/sopsutil/sops_test.go` for the pattern.
+The stub SOPS binary pattern is still used for mutating CLI tests. Read-only decrypt tests use real SOPS-encrypted fixtures and the official SOPS Go decrypt library so they prove render/exec/doctor do not shell out.
 
 ## Formatting
 
@@ -131,7 +131,7 @@ Tests for doctor checks are in `internal/cli/doctor_test.go` and `internal/docto
 
 ## Dependencies
 
-Keyseal has two direct non-standard-library dependencies: `github.com/spf13/cobra` and `gopkg.in/yaml.v3`. There is intentionally no crypto library - all cryptographic operations are done by the external SOPS binary.
+Keyseal depends on Cobra, YAML parsing, and the official SOPS Go module. Read-only decrypt uses the SOPS Go decrypt library; mutating encryption/edit/updatekeys workflows still use the external SOPS binary.
 
 Run `make tidy` after changing `go.mod`.
 

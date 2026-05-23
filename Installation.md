@@ -2,21 +2,51 @@
 
 ## Prerequisites
 
-**SOPS** must be installed and on your `PATH`, or configured with `sops.binary` in `keyseal.yaml`. Keyseal delegates all encryption and decryption to the SOPS binary - it does not implement cryptography itself. Install SOPS from the [official releases](https://github.com/getsops/sops/releases) or via your package manager.
+Keyseal has two different installation profiles. Do not install extra tools on production servers unless that machine actually mutates encrypted files.
+
+Keyseal uses the official SOPS Go decrypt library for read-only decryption in render, exec, and validation paths. The external SOPS binary is still required for commands that create, edit, or rotate encrypted files.
+
+### Developer/admin machine
+
+Required:
+- `keyseal`
+- external `sops` binary on `PATH` or configured with `sops.binary`
+- age key material for files you need to decrypt/edit
+
+Used for:
+- `keyseal add`
+- `keyseal edit`
+- `keyseal updatekeys`
+- encrypting, editing, or rotating encrypted files
+
+The age CLI is useful here for key generation and inspection:
 
 ```sh
-# verify sops is available
 sops --version
-```
-
-**age** (the key type) is recommended if you are using age-based encryption, which is what Keyseal's default `.sops.yaml` template assumes. SOPS performs runtime encryption and decryption, but the age CLI is commonly needed to generate and inspect keys. Doctor warns when the configured `sops.age_binary` is unavailable.
-
-```sh
-# verify age is available (needed for key generation, not for runtime decrypt if sops handles it)
 age --version
+age-keygen -o ~/.config/sops/age/keys.txt
 ```
 
-**Go 1.22 or later** is required to build from source.
+### Production/server/CI/deploy machine
+
+Required:
+- `keyseal`
+- encrypted secrets files/repo
+- age private key material, usually via `SOPS_AGE_KEY_FILE` or `sops.age_key_file`
+
+Not required for read-only operations:
+- external `sops` binary
+- external `age` binary
+
+Used for:
+- `keyseal render`
+- `keyseal exec`
+- `keyseal doctor` decrypt validation
+- `keyseal verify`
+
+Servers need the age key, not the age CLI.
+
+**Go 1.25 or later** is required to build from source.
 
 ---
 
@@ -88,7 +118,9 @@ keyseal version
 
 ## SOPS binary path
 
-By default Keyseal expects `sops` on your `PATH`. If SOPS is installed elsewhere, you can override the binary path in `keyseal.yaml`:
+`sops.binary` is only used for mutating SOPS CLI operations (`add`, `edit`, and `updatekeys`). Read-only decrypt/render/exec/validation paths do not use this binary.
+
+If SOPS is installed outside `PATH` on a developer/admin machine, override it in `keyseal.yaml`:
 
 ```yaml
 sops:
@@ -97,7 +129,7 @@ sops:
 
 See [Configuration Reference](Configuration-Reference) for details.
 
-If age is installed outside `PATH`, configure it too:
+If the age CLI is installed outside `PATH` on a developer/admin machine, configure it too. This is not required on production servers that only decrypt with existing age key material:
 
 ```yaml
 sops:
@@ -108,6 +140,30 @@ sops:
 
 ## The age key file
 
-Set `sops.age_key_file` in `keyseal.yaml` to the private key path you want Keyseal to use by default. Keyseal passes that path through to SOPS automatically.
+Set `sops.age_key_file` in `keyseal.yaml` to the private key path you want Keyseal to use by default. Keyseal passes that path to the SOPS Go decrypt library for read-only operations and to the SOPS CLI for mutating operations.
 
 If `SOPS_AGE_KEY_FILE` is already set in the shell, the environment variable wins. That makes it easy to keep a stable local default in config while still overriding it for CI or one-off commands.
+
+
+---
+
+## Production deployment example
+
+A read-only deploy host can intentionally contain only Keyseal, the encrypted repo, and the age private key material:
+
+```text
+/usr/local/bin/keyseal
+/srv/my-app/secrets/keyseal.yaml
+/srv/my-app/secrets/production/platform/app.enc.yaml
+/etc/keyseal/age.key
+```
+
+No external `sops` or `age` binaries are required for this server-side render:
+
+```sh
+cd /srv/my-app/secrets
+SOPS_AGE_KEY_FILE=/etc/keyseal/age.key \
+  /usr/local/bin/keyseal render production/platform/app --out /run/secrets/app.env
+```
+
+The same host can run `keyseal exec` or `keyseal verify` with the same age key material. If that host ever needs to run `keyseal add`, `keyseal edit`, or `keyseal updatekeys`, install the external SOPS binary first.

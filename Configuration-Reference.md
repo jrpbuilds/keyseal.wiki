@@ -80,21 +80,21 @@ The suffix appended to logical names to form file paths. Must start with `"."` a
 **Type:** string  
 **Default:** `"sops"`
 
-Name or full path of the SOPS binary. Keyseal shells out to this for every encrypt, decrypt, edit, render, exec, updatekeys, and decrypt validation operation. If `sops` is on your `PATH`, the default value works. If SOPS is installed to a non-standard location, set this to the absolute path.
+Name or full path of the SOPS binary for mutating operations. Keyseal shells out to this for `add`, `edit`, and `updatekeys`. Read-only `render`, `exec`, `doctor`, and `verify` decrypt with the official SOPS Go decrypt library and do not use `sops.binary`.
 
 ```yaml
 sops:
   binary: /usr/local/bin/sops
 ```
 
-SOPS-backed commands check this binary before decrypting or mutating files so missing tools fail early with a clear error.
+Mutating commands check this binary before creating, editing, or rotating encrypted files so missing tools fail early with a clear error.
 
 #### `sops.age_binary`
 
 **Type:** string  
 **Default:** `"age"`
 
-Name or full path of the age binary. Keyseal does not call age for normal encryption or decryption; SOPS handles that. Doctor checks this value and warns if it is missing because the default `.sops.yaml` template uses age recipients and teams often need the age CLI for key generation.
+Name or full path of the age binary for developer/admin key workflows. Keyseal does not call the external age CLI for read-only decrypt operations. Production servers need age private key material, not the age CLI.
 
 ```yaml
 sops:
@@ -106,7 +106,7 @@ sops:
 **Type:** string  
 **Default:** `"~/.config/sops/age/keys.txt"`
 
-Path to the age private key file. Keyseal passes this through to SOPS automatically for encrypt, decrypt, edit, render, exec, and doctor operations when `SOPS_AGE_KEY_FILE` is not already set in the shell.
+Path to the age private key file. Keyseal passes this to the SOPS Go decrypt library for `render`, `exec`, `doctor`, and `verify`, and to the SOPS CLI for `add`, `edit`, and `updatekeys`, when `SOPS_AGE_KEY_FILE` is not already set in the shell.
 
 Precedence is:
 

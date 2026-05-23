@@ -32,7 +32,7 @@ Keyseal is for teams that want version-controlled, encrypted secrets with no add
 
 ## Does Keyseal support KMS, GCP, Azure, or other SOPS backends?
 
-Not directly. Keyseal's `keyseal.yaml` and the generated `.sops.yaml` assume age-based encryption. However, since Keyseal just calls SOPS, you can manually configure your `.sops.yaml` to use any backend SOPS supports - KMS, GCP Cloud KMS, Azure Key Vault, PGP, etc. Keyseal's `add`, `edit`, and `render` operations will work as long as SOPS can handle the file.
+Not directly. Keyseal's `keyseal.yaml` and the generated `.sops.yaml` assume age-based encryption. Read-only decrypt uses the official SOPS Go library, and mutating commands use the external SOPS CLI. Other SOPS backends may work where the SOPS library and CLI support them, but Keyseal's documented deployment model is age key material for read-only servers and SOPS CLI for developer/admin mutation workflows.
 
 The doctor placeholder check and the generated `.sops.yaml` template are age-specific. Other backends will not produce false positive placeholder warnings.
 

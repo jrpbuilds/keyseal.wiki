@@ -18,13 +18,14 @@ That is the scope. Everything else is on you and on SOPS.
 
 ## SOPS handles the cryptography
 
-Keyseal has no cryptographic code. All encryption and decryption is performed by the `sops` binary. Keyseal shells out to it:
+Keyseal does not reimplement SOPS cryptography. Read-only decryption is performed through the official SOPS Go decrypt library. Mutating operations still shell out to the SOPS CLI:
 
 - `sops encrypt --filename-override <target> <tempfile>` for `keyseal add`
-- `sops --decrypt <file>` for `render`, `exec`, and `doctor`
+- SOPS Go decrypt library for `render`, `exec`, `doctor`, and `verify`
 - `sops <file>` for `edit`
+- `sops updatekeys` for `updatekeys`
 
-The security properties of your encrypted secrets are entirely determined by how SOPS is configured and what keys you use. Keyseal does not change or validate SOPS's encryption choices.
+The security properties of your encrypted secrets are entirely determined by how SOPS is configured and what keys you use. Keyseal does not change or validate SOPS's encryption choices. A production server with Keyseal, encrypted files, and the age private key can decrypt secrets even without external `sops` or `age` binaries. Servers need the age key, not the age CLI.
 
 ## The temporary plaintext file during `add`
 

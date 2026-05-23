@@ -133,24 +133,17 @@ age-keygen -o ~/.config/sops/age/keys.txt
 
 ### sops binary
 
-**What it checks:** Whether `sops.binary` resolves and runs `sops --version`.
+**What it checks:** Whether `sops.binary` resolves and runs `sops --version` for mutating commands.
 
-**Fail conditions:**
-- The configured binary is not on `PATH` and is not a valid explicit path
-- The binary exists but cannot execute `--version`
-
-If this check fails, secret decrypt validation is skipped. SOPS-backed commands such as `add`, `edit`, `render`, `exec`, and `updatekeys` also fail early with a clear tool error.
+Missing SOPS CLI is informational for read-only deployment machines. `render`, `exec`, `doctor`, and `verify` use the official SOPS Go decrypt library and continue decrypt validation without the external binary. `add`, `edit`, and `updatekeys` still require SOPS CLI and fail clearly when it is unavailable.
 
 ---
 
 ### age binary
 
-**What it checks:** Whether `sops.age_binary` resolves and runs `age --version`.
+**What it checks:** Whether `sops.age_binary` resolves and runs `age --version` for admin key workflows.
 
-**Warn conditions:**
-- The configured age binary is missing or cannot execute `--version`
-
-This is a warning, not a failure, because SOPS may still be able to operate depending on your backend and local setup. The default Keyseal `.sops.yaml` uses age recipients, so the warning is intentionally visible.
+Missing age CLI is informational for production/deploy machines. Read-only decrypt operations need age private key material, not the external age binary.
 
 ---
 
@@ -220,12 +213,15 @@ For each discovered file, doctor runs:
 2. **Round-trip validation:** verifies `LogicalNameToPath` of the mapped name produces the original path
 3. **Empty placeholder detection:** if the file is empty or whitespace-only, it is reported as `WARN` and decrypt/schema validation are skipped
 4. **Plaintext detection:** if the file is non-empty and does not contain SOPS metadata, it is flagged as `FAIL` because non-empty plaintext at an encrypted path must not be ignored
-5. **Decrypt (if SOPS available):** calls `sops --decrypt <file>`; failure is reported as `FAIL` with up to 3 lines of SOPS error output
+5. **Decrypt:** uses the official SOPS Go decrypt library; failure is reported as `FAIL` with decrypt context
 6. **Schema parse:** checks decrypted output is valid YAML with the expected document structure
 7. **Validate:** checks all fields and key patterns against config validation rules
 8. **Duplicate key check:** if any duplicate keys in `values`, reports `WARN` listing the duplicates
+9. **SOPS compatibility warning check:** if the SOPS Go library reports compatibility warnings while decrypting, reports `WARN` after successful schema validation
 
-If SOPS is not available (binary check failed), decrypt and subsequent steps are skipped and reported as `skip`.
+Decrypt validation is not skipped merely because the external SOPS CLI is unavailable.
+
+SOPS compatibility warnings are intentionally shown in `doctor` and `verify`, not in `render` or `exec`. This keeps plaintext render output clean while still telling developers when a file may need to be opened and re-saved or re-encrypted with a current SOPS CLI. One common example is an older SOPS file containing a possibly unencrypted YAML comment.
 
 ---
 
@@ -239,9 +235,10 @@ If SOPS is not available (binary check failed), decrypt and subsequent steps are
 | Placeholder recipients | Replace `age1REPLACE_ME` values in `.sops.yaml` with real age public keys |
 | Empty placeholder file | Populate it with `keyseal edit <logical-name>` or recreate it with `keyseal add <logical-name>` |
 | Plaintext at `.enc.yaml` path | Re-encrypt: `rm <file>; keyseal add <logical-name>`, then edit with `keyseal edit` |
-| SOPS binary not found | Install sops or set `sops.binary` to the correct path in `keyseal.yaml` |
-| age binary warning | Install age or set `sops.age_binary` to the correct path in `keyseal.yaml` |
-| `sops` decrypt fails | Check that your age private key is at the expected path and you have access to the key |
+| SOPS binary not found | Required only for `add`, `edit`, and `updatekeys`; install sops or set `sops.binary` before mutating files |
+| age binary missing | Install age only on machines that need key generation or inspection; production decrypt needs the age key, not the age CLI |
+| decrypt fails | Check that your age private key is at `SOPS_AGE_KEY_FILE` or `sops.age_key_file` and is readable |
+| SOPS compatibility warning | Open and save or re-encrypt the file with a current SOPS CLI on a developer/admin machine, then rerun doctor |
 | Unsafe file mode | Update `defaults.file_mode` in `keyseal.yaml` to `"0600"` or use `--force` deliberately |
 | Relative output path | Use an absolute path in `defaults.output_dir` |
 | `keyseal` binary in repo | Delete it; add `/keyseal` to `.gitignore` |

@@ -17,14 +17,14 @@ If you already use SOPS directly, Keyseal adds:
 
 ## What it is not
 
-Keyseal is not a secret server. It does not manage access, audit logs, dynamic credentials, or secret rotation. It does not implement any encryption itself - all cryptographic operations are delegated to the SOPS binary. It is not a replacement for Vault, AWS Secrets Manager, or similar systems.
+Keyseal is not a secret server. It does not manage access, audit logs, dynamic credentials, or secret rotation. It does not implement encryption itself. Keyseal uses the official SOPS Go decrypt library for read-only decryption in render, exec, and validation paths. The external SOPS binary is still required for commands that create, edit, or rotate encrypted files. It is not a replacement for Vault, AWS Secrets Manager, or similar systems.
 
 It is a structured, opinionated workflow for teams that keep encrypted secrets in Git and need something more reliable than raw SOPS invocations.
 
 ## How it fits
 
 ```
-Git repo  →  keyseal.yaml  →  Keyseal (workflow)  →  SOPS (encryption)  →  age keys
+Git repo  →  keyseal.yaml  →  Keyseal workflow  →  SOPS-compatible crypto  →  age keys
                                     ↓
                             .enc.yaml files (ciphertext in repo)
                                     ↓
@@ -33,7 +33,7 @@ Git repo  →  keyseal.yaml  →  Keyseal (workflow)  →  SOPS (encryption)  �
                           dotenv / JSON / YAML / subprocess env
 ```
 
-Your encrypted files live in the repository. Keyseal knows how to find them (by logical name), how to validate their structure (via schema), and how to produce usable output from them. SOPS handles the actual encrypt/decrypt.
+Your encrypted files live in the repository. Keyseal knows how to find them (by logical name), how to validate their structure (via schema), and how to produce usable output from them. Read-only decrypt uses the SOPS Go library; mutating encryption/edit/updatekeys operations still use the external SOPS CLI.
 
 Git is also the source of truth for change review and rollback. `status`, `diff`, and `history` stay focused on Keyseal-managed files, `commit` stages only those files, and `rollback` restores one encrypted file from a previous Git commit.
 

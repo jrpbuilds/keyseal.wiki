@@ -2,9 +2,9 @@
 
 ## What Keyseal is
 
-A workflow layer on top of SOPS. Your secrets are encrypted YAML documents committed to a Git repo, SOPS handles the cryptography, and Keyseal provides naming conventions, schema validation, and runtime output tooling. It does not implement encryption, run a server, or expose an API.
+A workflow layer on top of SOPS-compatible encrypted YAML documents committed to a Git repo. Keyseal provides naming conventions, schema validation, and runtime output tooling. It does not implement encryption, run a server, or expose an API. Keyseal uses the official SOPS Go decrypt library for read-only decryption in render, exec, and validation paths. The external SOPS binary is still required for commands that create, edit, or rotate encrypted files.
 
-Keyseal also owns the small amount of execution context needed to make SOPS predictable. In particular, it can pass the configured `sops.age_key_file` through to SOPS so a team can keep the age private key outside the repo without exporting a shell variable for every command. SOPS-backed commands check `sops.binary` before decrypting or mutating files, and doctor warns if the configured `sops.age_binary` is unavailable.
+Keyseal also owns the small amount of execution context needed to make decrypt and mutation workflows predictable. In particular, it can pass the configured `sops.age_key_file` to the SOPS Go decrypt library or SOPS CLI so a team can keep the age private key outside the repo without exporting a shell variable for every command. Mutating commands check `sops.binary`; read-only decrypt commands do not.
 
 ## Logical names vs file paths
 
@@ -31,7 +31,7 @@ There is no command that writes plaintext to an `.enc.yaml` path - only `sops ed
 
 ## Age key resolution
 
-When Keyseal invokes SOPS, the age private key path is resolved in this order:
+When Keyseal decrypts with the SOPS Go library or invokes the SOPS CLI, the age private key path is resolved in this order:
 
 - `SOPS_AGE_KEY_FILE` from the environment
 - `sops.age_key_file` from `keyseal.yaml`
@@ -90,9 +90,9 @@ Neither `render` nor `exec` writes secrets to persistent storage beyond what you
 
 ## What doctor is for
 
-A read-only pre-flight check. It inspects `keyseal.yaml`, the SOPS and age binaries, `.sops.yaml`, and every `.enc.yaml` file in the repository, then reports what it finds. It never writes or modifies anything.
+A read-only pre-flight check. It inspects `keyseal.yaml`, mutating-command SOPS CLI availability, age key context, `.sops.yaml`, and every `.enc.yaml` file in the repository, then reports what it finds. It never writes or modifies anything.
 
-Checks include: config validity, whether SOPS recipients are real (not placeholder), whether SOPS is installed, whether any `.enc.yaml` files are plaintext, whether every file decrypts and validates, and whether output path settings are safe.
+Checks include: config validity, whether SOPS recipients are real (not placeholder), whether the SOPS CLI is available for mutating commands, whether any `.enc.yaml` files are plaintext, whether every file decrypts with the library and validates, and whether output path settings are safe.
 
 Exit code is 0 if all checks pass or warn. Exit code is 1 if any check fails. See [Doctor](Doctor) for the full check reference.
 
@@ -101,6 +101,6 @@ Exit code is 0 if all checks pass or warn. Exit code is 1 if any check fails. Se
 - **No access control.** Anyone with the age private key can decrypt all files that were encrypted with it. Keyseal does not add any layer of access restriction on top of that.
 - **No secret rotation.** Keyseal does not update, expire, or rotate values.
 - **No secret server.** There is no daemon, API, or persistent process.
-- **No encryption implementation.** Keyseal has no crypto code. If SOPS is not installed, Keyseal cannot encrypt or decrypt.
+- **No encryption implementation.** Keyseal uses the official SOPS Go decrypt library for read-only decrypt and the external SOPS CLI for mutation. If SOPS CLI is not installed, Keyseal cannot add, edit, or updatekeys, but render/exec/validation can still decrypt with age key material.
 - **No Kubernetes, AWS, GCP, or Vault backend.** Keyseal works with age keys. It does not support cloud KMS or other backends that SOPS itself supports - though nothing prevents you from configuring SOPS to use those backends independently.
 - **No profiles execution.** The `profiles` section of `keyseal.yaml` is reserved for future use. It is parsed and validated but no command currently uses it.

@@ -97,7 +97,7 @@ keyseal version
 2. `make test` - full test suite
 3. `make build VERSION=ci COMMIT=${GITHUB_SHA} DATE=...` - compilation check
 
-This uses Go 1.22 on `ubuntu-latest`.
+This uses Go 1.25 on `ubuntu-latest`.
 
 ## Release workflow
 

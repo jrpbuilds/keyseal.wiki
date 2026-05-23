@@ -75,7 +75,7 @@ Creates a new encrypted secret file for the given logical name.
 
 The starter document is written to a secure temporary file (mode `0600`) and passed to `sops encrypt --filename-override <target>`. Only the ciphertext is written to the final path. The temp file is removed on exit.
 
-If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path through to SOPS automatically unless `SOPS_AGE_KEY_FILE` is already set in the shell.
+If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path through automatically unless `SOPS_AGE_KEY_FILE` is already set in the shell.
 
 ### Arguments
 
@@ -157,7 +157,7 @@ The command resolves the logical name to a file path, then runs `sops <path>`. Y
 
 If the target file already exists but is empty or whitespace-only, Keyseal first bootstraps it with the standard encrypted starter document so SOPS has valid content to edit.
 
-If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path through to SOPS automatically unless `SOPS_AGE_KEY_FILE` is already set in the shell.
+If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path through automatically unless `SOPS_AGE_KEY_FILE` is already set in the shell.
 
 If commit behavior is enabled, Keyseal compares the encrypted file before and after SOPS exits. It only stages and commits the file if the contents actually changed.
 
@@ -200,7 +200,7 @@ This command syncs recipients only. It does not rotate secret values and does no
 
 ### Behavior
 
-Before changing files, Keyseal validates `keyseal.yaml`, `repository.root`, `.sops.yaml`, SOPS recipient readiness, placeholder recipients, and the configured SOPS binary.
+Before changing files, Keyseal validates `keyseal.yaml`, `repository.root`, `.sops.yaml`, SOPS recipient readiness, placeholder recipients, and the configured SOPS binary. This command requires the external SOPS CLI.
 
 For each target file:
 
@@ -368,9 +368,9 @@ keyseal rollback production/platform/app --to abc1234 -m "Rollback app secret"
 keyseal render <logical-name...> [flags]
 ```
 
-Decrypts one or more secrets, merges their `values` maps, and writes the result to a file or stdout.
+Decrypts one or more secrets with the official SOPS Go decrypt library, merges their `values` maps, and writes the result to a file or stdout. This command does not require external `sops` or `age` binaries; it requires age private key material.
 
-If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path through to SOPS automatically unless `SOPS_AGE_KEY_FILE` is already set in the shell.
+If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path to the decrypt library unless `SOPS_AGE_KEY_FILE` is already set in the shell.
 
 At least one logical name is required. Multiple names are allowed - later names win on key conflicts.
 Empty or whitespace-only `.enc.yaml` files are treated as uninitialized placeholders and skipped. If every requested file is an empty placeholder, `render` fails with a clear error instead of producing empty output.
@@ -437,9 +437,9 @@ keyseal render production/platform/app --out ./app.env --mode 0644 --force
 keyseal exec <logical-name...> -- <command...>
 ```
 
-Decrypts one or more secrets, merges their values, and injects them as environment variables into a subprocess. The `--` separator is required.
+Decrypts one or more secrets with the official SOPS Go decrypt library, merges their values, and injects them as environment variables into a subprocess. The `--` separator is required. This command does not require external `sops` or `age` binaries; it requires age private key material.
 
-If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path through to SOPS automatically unless `SOPS_AGE_KEY_FILE` is already set in the shell.
+If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path to the decrypt library unless `SOPS_AGE_KEY_FILE` is already set in the shell.
 
 ### Arguments
 
@@ -511,7 +511,7 @@ keyseal doctor --json | jq '.checks[] | select(.status == "fail")'
 keyseal verify [flags]
 ```
 
-Runs the same non-mutating repository checks as `doctor`, but treats every warning as a failure. Use this in CI and release gates when placeholder files, missing age, unsafe modes, duplicate keys, or other warnings should block deployment.
+Runs the same non-mutating repository checks as `doctor`, but treats every warning as a failure. Decrypt validation uses the official SOPS Go decrypt library, so read-only CI/deploy runners need age key material but not external `sops` or `age` binaries.
 
 ### Flags
 

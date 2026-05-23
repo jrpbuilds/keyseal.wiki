@@ -2,9 +2,9 @@
 
 ## `sops: command not found` or SOPS binary error
 
-Every operation that touches secret files calls the `sops` binary. If it is not on your `PATH` or configured with a valid explicit path, SOPS-backed commands fail before decrypting or mutating files.
+Only mutating operations call the external `sops` binary. `keyseal add`, `keyseal edit`, and `keyseal updatekeys` fail if it is not on your `PATH` or configured with a valid explicit path. Read-only `render`, `exec`, `doctor`, and `verify` use the official SOPS Go decrypt library and do not require external `sops`.
 
-**Fix:** Install SOPS and verify it works:
+**Fix for developer/admin machines:** Install SOPS and verify it works:
 
 ```sh
 sops --version
@@ -17,15 +17,15 @@ sops:
   binary: /usr/local/bin/sops
 ```
 
-Then rerun `keyseal doctor`.
+Then rerun the mutating command. Production/deploy machines that only render or exec secrets do not need this fix.
 
 ---
 
-## age binary warning
+## age binary message
 
-Doctor warns when `sops.age_binary` cannot be found or cannot run `--version`.
+Doctor reports `sops.age_binary` as admin setup context. The external age CLI is useful for generating or inspecting keys, but read-only decrypt operations need age private key material, not the age CLI. Production servers do not need `age` installed just to run `render`, `exec`, `doctor`, or `verify`.
 
-This does not fail doctor because SOPS may still be able to encrypt and decrypt depending on your backend. For the default age-based `.sops.yaml`, install age or point Keyseal at the right binary:
+If this is a developer/admin machine and you need key generation, install age or point Keyseal at the right binary:
 
 ```yaml
 sops:
@@ -37,8 +37,6 @@ Then rerun:
 ```sh
 keyseal doctor
 ```
-
-`keyseal verify` treats this warning as a failure by design. Fix or explicitly accept the local setup before using verify as a release gate.
 
 ---
 
@@ -200,6 +198,27 @@ Keyseal validates the decrypted secret document after every decrypt. Common caus
 
 ---
 
+## SOPS compatibility warning about possibly unencrypted comments
+
+The SOPS Go library can warn about older encrypted files that contain comments it cannot decrypt, for example:
+
+```text
+Found possibly unencrypted comment in file
+```
+
+Keyseal deliberately does not print this warning during `render` or `exec`, because those commands may feed plaintext directly into deployment scripts or environment files. Instead, `keyseal doctor` and `keyseal verify` capture the warning and show it as a structured warning for the affected secret.
+
+**Fix:** On a developer/admin machine with the external SOPS CLI installed, open and save or re-encrypt the file with a current SOPS release:
+
+```sh
+keyseal edit production/platform/app
+keyseal doctor
+```
+
+Production/deploy machines still do not need the external `sops` or `age` binaries for read-only decrypt/render/exec usage. Servers need the age key, not the age CLI.
+
+---
+
 ## `keyseal add` fails with "unknown template"
 
 ```
@@ -313,9 +332,9 @@ sha256sum -c keyseal_v1.0.0_checksums.txt --ignore-missing
 
 ---
 
-## SOPS decryption fails with "no key was able to decrypt"
+## Decryption fails with "no key was able to decrypt"
 
-Your age private key is not at the location SOPS expects, or the file was encrypted with a different key.
+Your age private key is not at the location Keyseal/SOPS expects, or the file was encrypted with a different key. Servers need the age key, not the age CLI.
 
 Keyseal resolves the age key path in this order:
 
@@ -332,8 +351,8 @@ echo $SOPS_AGE_KEY_FILE
 # inspect the configured fallback path
 grep -A2 '^sops:' keyseal.yaml
 
-# try decrypting directly with sops to isolate the issue
-sops --decrypt production/platform/app.enc.yaml
+# verify Keyseal can see the configured key
+keyseal render production/platform/app --stdout
 ```
 
-Doctor will report the SOPS error output (up to 3 lines) when decryption fails.
+Doctor reports decrypt errors from the same SOPS Go library path used by `render` and `exec`.

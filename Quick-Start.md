@@ -1,13 +1,13 @@
 # Quick Start
 
-This walks through a minimal end-to-end setup: initializing a repo, adding an encrypted secret, editing it, inspecting the Git-backed changes, and committing the result.
+This walks through a developer/admin setup: initializing a repo, adding an encrypted secret, editing it, inspecting the Git-backed changes, and committing the result. Production/deploy machines that only render or exec secrets do not need the external `sops` or `age` binaries.
 
 ## Before you start
 
-You need:
+For this developer/admin walkthrough you need:
 - `keyseal` installed and on your `PATH`
-- `sops` installed and on your `PATH`
-- An age key pair (generate one with `age-keygen` if you don't have one)
+- external `sops` installed and on your `PATH`
+- age key material; generate a key with `age-keygen` if you do not have one
 
 ---
 
@@ -62,7 +62,7 @@ sops:
   age_key_file: /home/you/.config/sops/age/keys.txt
 ```
 
-Keyseal passes this through to SOPS automatically. You do not need to prefix every command with `SOPS_AGE_KEY_FILE=...` unless you want a one-off override.
+Keyseal passes this through to the SOPS Go decrypt library for read-only commands and to the SOPS CLI for mutating commands. You do not need to prefix every command with `SOPS_AGE_KEY_FILE=...` unless you want a one-off override.
 
 ---
 
@@ -122,7 +122,7 @@ Mutating commands also support `--commit` and `-m`. `-m` implies commit. If you 
 keyseal render production/platform/app --out /run/secrets/app.env
 ```
 
-This decrypts the file, validates its contents, and writes a dotenv-formatted file. The output file is written atomically (temp file + rename) with mode `0600` by default.
+This decrypts the file with the official SOPS Go decrypt library, validates its contents, and writes a dotenv-formatted file. The output file is written atomically (temp file + rename) with mode `0600` by default.
 
 To render to stdout instead:
 
@@ -156,13 +156,13 @@ Secrets are injected as environment variables into the subprocess. They override
 keyseal doctor
 ```
 
-Doctor checks your configuration, SOPS setup, and all discovered `.enc.yaml` files. Common things it catches:
+Doctor checks your configuration, mutating-command SOPS CLI setup, age key context, and all discovered `.enc.yaml` files. Common things it catches:
 
 - Placeholder recipients still in `.sops.yaml`
 - Empty placeholder `.enc.yaml` files that still need to be populated
 - Plaintext files at `.enc.yaml` paths (file was never actually encrypted)
-- SOPS binary missing or not executable
-- age binary missing or not executable (warning)
+- SOPS binary missing or not executable for mutating commands
+- age binary missing or not executable for admin key workflows
 - `keyseal.yaml` invalid or missing
 
 Fix whatever it reports before committing secrets. See [Doctor](Doctor) for the full breakdown.
@@ -189,3 +189,16 @@ keyseal exec production/platform/app -- your-command
 # or
 keyseal render production/platform/app --out /run/secrets/app.env
 ```
+
+
+## Deployment-only usage
+
+On a production/deploy machine that only needs read-only secrets, install Keyseal and provide the encrypted repo plus age private key material. Do not install `sops` or `age` just for `render` or `exec`:
+
+```sh
+cd /srv/my-app/secrets
+SOPS_AGE_KEY_FILE=/etc/keyseal/age.key keyseal render production/platform/app --out /run/secrets/app.env
+SOPS_AGE_KEY_FILE=/etc/keyseal/age.key keyseal exec production/platform/app -- ./start.sh
+```
+
+Servers need the age key, not the age CLI.
