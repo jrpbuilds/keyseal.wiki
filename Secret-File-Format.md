@@ -153,14 +153,14 @@ kind: env
 name: production/platform/app
 description: Core Laravel app secrets for production
 values:
-  APP_NAME: Barkway
+  APP_NAME: my-app
   APP_ENV: production
   APP_KEY: base64:xxxxx
   APP_DEBUG: "false"
   DB_HOST: 10.0.0.10
   DB_PORT: "3306"
-  DB_DATABASE: barkway
-  DB_USERNAME: barkway_app
+  DB_DATABASE: my_app
+  DB_USERNAME: my_app_user
   DB_PASSWORD: super-secret
 ```
 

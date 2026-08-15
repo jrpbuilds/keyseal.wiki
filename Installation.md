@@ -66,7 +66,7 @@ Each archive contains the `keyseal` binary, `README.md`, and `LICENSE`.
 
 ```sh
 # example: linux amd64
-curl -LO https://github.com/Barkway-app/keyseal/releases/download/v1.0.0/keyseal_v1.0.0_linux_amd64.tar.gz
+curl -LO https://github.com/jrpbuilds/keyseal/releases/download/v1.0.0/keyseal_v1.0.0_linux_amd64.tar.gz
 tar xzf keyseal_v1.0.0_linux_amd64.tar.gz
 sudo mv keyseal /usr/local/bin/
 
@@ -79,7 +79,7 @@ sha256sum -c keyseal_v1.0.0_checksums.txt --ignore-missing
 ## Build from source
 
 ```sh
-git clone https://github.com/Barkway-app/keyseal
+git clone https://github.com/jrpbuilds/keyseal
 cd keyseal
 make build
 ```

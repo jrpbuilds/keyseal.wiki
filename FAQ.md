@@ -20,7 +20,7 @@ If you need to inspect the document schema before encrypting, read [Secret File 
 
 ## Is Keyseal production-ready?
 
-Yes, for Barkway's Git-backed SOPS secret workflow. The core workflow (init, add, edit, updatekeys, render, exec, doctor, verify) is production-ready, and the v1 `keyseal.yaml` plus `kind: env` secret document contracts are stable.
+Yes. It was built to solve real production issues with Git-backed SOPS secret workflows, and the core workflow (init, add, edit, updatekeys, render, exec, doctor, verify) is production-ready. The v1 `keyseal.yaml` plus `kind: env` secret document contracts are stable.
 
 The `profiles` section of `keyseal.yaml` is not executed by any command yet. If you are depending on that feature, it is not available in the current implementation.
 

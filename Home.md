@@ -39,7 +39,7 @@ Git is also the source of truth for change review and rollback. `status`, `diff`
 
 ## Current status
 
-Keyseal is production-ready for Barkway's Git-backed SOPS secret workflow. The v1 `keyseal.yaml` configuration contract and `kind: env` secret document shape are stable. The `profiles` configuration section is parsed and validated but not yet executed by any command. Only `kind: env` is supported.
+Keyseal is production-ready. It was built to solve real production issues with Git-backed SOPS secret workflows, and that is the use case it is optimized for. The v1 `keyseal.yaml` configuration contract and `kind: env` secret document shape are stable. The `profiles` configuration section is parsed and validated but not yet executed by any command. Only `kind: env` is supported.
 
 ## Navigation
 
