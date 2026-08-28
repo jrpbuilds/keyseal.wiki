@@ -1,4 +1,4 @@
-![Keyseal](keyseal-logo.png)
+![Keyseal](keyseal-logo.webp)
 
 # Keyseal
 
