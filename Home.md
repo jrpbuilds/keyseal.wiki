@@ -1,4 +1,6 @@
-![Keyseal](keyseal-logo.webp)
+<p align="center">
+  <img src="keyseal-logo.webp" alt="Keyseal logo" width="320">
+</p>
 
 # Keyseal
 
