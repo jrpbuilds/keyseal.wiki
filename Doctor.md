@@ -83,6 +83,32 @@ keyseal doctor
 
 ---
 
+### keyseal version
+
+**JSON name:** `keyseal version`
+
+**What it checks:** Whether the running Keyseal binary satisfies `requirements.keyseal` from `keyseal.yaml`.
+
+**Pass conditions:**
+- `requirements.keyseal` is unset (summary: “No requirements.keyseal set”)
+- The stamped binary version satisfies the constraint
+
+**Fail conditions:**
+- The binary is older than required, is a prerelease below the required release, or is unstamped / non-semver (`dev`, `ci`, garbage)
+
+**Details:** always report the running Keyseal binary version; when a requirement is set, also report the constraint.
+
+**On fail:** secret discovery and decrypt are skipped so secrets are never touched. Structural checks (tools, `.sops.yaml`, profiles, contract definitions) still run. `keyseal verify` inherits this failure.
+
+**Remediation:**
+```sh
+keyseal version --check ">=1.1.0"
+# upgrade or replace the Keyseal binary, then rerun:
+keyseal doctor
+```
+
+---
+
 ### sops config
 
 **What it checks:** Whether `.sops.yaml` exists in the current directory and is parseable.

@@ -158,6 +158,19 @@ A read-only deploy host can intentionally contain only Keyseal, the encrypted re
 /etc/keyseal/age.key
 ```
 
+Bootstrap the controller or deploy script with a repository-independent version check before loading config:
+
+```sh
+keyseal version --check ">=1.1.0"
+```
+
+Optional repository gate in `keyseal.yaml`:
+
+```yaml
+requirements:
+  keyseal: ">=1.1.0"
+```
+
 No external `sops` or `age` binaries are required for this server-side render:
 
 ```sh
@@ -167,3 +180,18 @@ SOPS_AGE_KEY_FILE=/etc/keyseal/age.key \
 ```
 
 The same host can run `keyseal exec` or `keyseal verify` with the same age key material. If that host ever needs to run `keyseal add`, `keyseal edit`, or `keyseal updatekeys`, install the external SOPS binary first.
+
+### CI and Ansible
+
+```sh
+# CI after installing Keyseal, before or after checkout
+keyseal version --check ">=1.1.0"
+keyseal verify
+```
+
+```yaml
+# Ansible preflight
+- name: Ensure Keyseal meets repo requirement
+  ansible.builtin.command: keyseal version --check ">=1.1.0"
+  changed_when: false
+```

@@ -14,8 +14,9 @@ If you already use SOPS directly, Keyseal adds:
 - `updatekeys` - sync SOPS recipients from `.sops.yaml` across one or more encrypted files
 - `render` - decrypt one or more secrets and write a merged dotenv/JSON/YAML file in one step
 - `exec` - inject secrets as environment variables into a subprocess without writing files
-- `doctor` - pre-flight checks that catch placeholder recipients, plaintext files at encrypted paths, SOPS misconfiguration, and more
+- `doctor` - pre-flight checks that catch placeholder recipients, plaintext files at encrypted paths, SOPS misconfiguration, Keyseal binary compatibility, and more
 - `verify` - strict CI checks that fail on doctor warnings as well as failures
+- Optional `requirements.keyseal` so repositories fail closed on an older installed binary, plus `keyseal version --check` for bootstrap tooling
 
 ## What it is not
 

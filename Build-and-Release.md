@@ -87,7 +87,19 @@ The `keyseal version` output reflects whatever was stamped at build time. To ver
 ```sh
 keyseal version
 # should show tag, commit, and date - not "dev" or "unknown"
+keyseal version --check ">=1.1.0"
 ```
+
+### Compatibility comparison rules
+
+When a repository sets `requirements.keyseal`, or when you pass `version --check`:
+
+- Leading `v` is stripped before comparison.
+- Git-describe stamps `vX.Y.Z-<n>-g<sha>[-dirty]` are rewritten to build metadata on `X.Y.Z` so they satisfy `>=X.Y.Z`. Real prereleases such as `1.2.0-rc.1` are left unchanged and sort below the matching release.
+- Unstamped or non-semver values (`dev`, `ci`, empty, garbage) **fail closed**.
+- Checks never use the network.
+
+Prefer stamped release tags for binaries used against repositories that declare a requirement. The project's own CI compilation stamp (`VERSION=ci`) is intentionally not a release version.
 
 ## CI workflow
 

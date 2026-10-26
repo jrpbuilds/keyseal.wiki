@@ -1,6 +1,6 @@
 # Command Reference
 
-All commands read `keyseal.yaml` from the current working directory (except `init`, which creates it). Cobra's `SilenceUsage` and `SilenceErrors` are set - usage is not printed on errors, and errors are handled by `main()` directly.
+Most commands read `keyseal.yaml` from the current working directory. Exceptions: `init` (creates it), `help`, `keyseal --version`, and `keyseal version` / `version --check` (build metadata and bootstrap checks only). Cobra's `SilenceUsage` and `SilenceErrors` are set - usage is not printed on errors, and errors are handled by `main()` directly.
 
 ---
 
@@ -539,13 +539,16 @@ keyseal verify --json
 keyseal version [flags]
 ```
 
-Prints build metadata.
+Prints build metadata, or checks a version constraint without loading `keyseal.yaml`. Safe to call from CI, Ansible, and deployment controllers before repository config is available.
 
 ### Flags
 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--short` | false | Print only the version string |
+| `--check <constraint>` | unset | Check that the running binary satisfies a Masterminds-style constraint (for example `>=1.1.0`) |
+
+`--check` and `--short` cannot be used together.
 
 ### Output
 
@@ -564,11 +567,22 @@ With `--short`:
 v1.0.0
 ```
 
+With `--check` on success:
+
+```
+ok: v1.2.0 satisfies >=1.1.0
+```
+
+On failure, the error names both the running Keyseal binary version and the required constraint, and the command exits non-zero. Unstamped values such as `dev` fail closed when a constraint is given.
+
 For builds without a Git tag, `Version` is `"dev"`. For builds without a known commit, the commit is `"unknown"` and is omitted from the one-line format.
+
+Repositories can also declare the same constraint in `keyseal.yaml` as `requirements.keyseal`. See [Configuration Reference](Configuration-Reference). Doctor and verify report a dedicated `keyseal version` check when that field is set.
 
 ### Example
 
 ```sh
 keyseal version
 keyseal version --short
+keyseal version --check ">=1.1.0"
 ```

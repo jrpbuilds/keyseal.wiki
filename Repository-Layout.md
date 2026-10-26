@@ -22,7 +22,7 @@ This is the default scaffold - you are not required to use this exact layout. Th
 
 ## keyseal.yaml
 
-Must be present in the directory where you run Keyseal commands. Every command (except `init`) calls `keyseal.yaml` from the current working directory. There is no global config file and no flag to specify an alternate path.
+Must be present in the directory where you run most Keyseal commands. Exceptions that do not load it: `init` (creates it), `help`, `keyseal --version`, and `keyseal version` / `version --check`. There is no global config file and no flag to specify an alternate path.
 
 See [Configuration Reference](Configuration-Reference) for the full schema.
 

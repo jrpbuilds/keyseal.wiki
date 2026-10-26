@@ -48,6 +48,23 @@ Keyseal exits with the subprocess's exit code and prints nothing. Your process m
 
 No. Keyseal looks for `keyseal.yaml` in the current working directory only. There is no support for nested configurations, workspace-style setups, or multiple roots.
 
+## How do I require a minimum Keyseal version?
+
+Set `requirements.keyseal` in `keyseal.yaml`:
+
+```yaml
+requirements:
+  keyseal: ">=1.1.0"
+```
+
+Config-backed commands fail before decrypting if the installed binary is too old. For bootstrap tooling that runs before the repo is available, use:
+
+```sh
+keyseal version --check ">=1.1.0"
+```
+
+Prefer simple `>=X.Y.Z` constraints. See [Configuration Reference](Configuration-Reference) and [Installation](Installation) for CI, Ansible, and deployment-controller examples.
+
 ## Why does `render` require `--out` or `--stdout` explicitly?
 
 To prevent implicit writes to unexpected locations. The `defaults.output_dir` in `keyseal.yaml` exists as a reference value and is checked by doctor, but `render` does not silently write there. Requiring an explicit destination flag means the output location is always visible at the point of invocation.

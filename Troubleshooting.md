@@ -307,11 +307,30 @@ Common logical name mistakes:
 
 ---
 
+## Keyseal binary does not satisfy `requirements.keyseal`
+
+Config-backed commands, `doctor`, and `verify` fail closed when `keyseal.yaml` declares a Keyseal binary constraint the installed binary does not meet. The error (or the doctor check named `keyseal version`) names both the running version and the required constraint. Secret decrypt paths are skipped.
+
+**Fix:**
+
+```sh
+keyseal version
+keyseal version --check ">=1.1.0"
+# install a release binary that satisfies the constraint, then:
+keyseal verify
+```
+
+`help`, `--version`, and `version --check` still work so bootstrap tooling can diagnose the mismatch without loading repository config.
+
+---
+
 ## Build produces version `dev`
 
 If you build without `make build` (e.g. `go build ./cmd/keyseal`), the ldflags that inject version metadata are not set. The binary will report `keyseal dev`.
 
-**Fix:** Always use `make build` or `make dist` for any build you care about the version string of.
+Unstamped versions such as `dev` or CI stamps like `ci` fail closed whenever `requirements.keyseal` is set, because they are not comparable semantic versions.
+
+**Fix:** Always use `make build` or `make dist` for any build you care about the version string of, and use a stamped release binary in repositories that declare `requirements.keyseal`.
 
 ---
 

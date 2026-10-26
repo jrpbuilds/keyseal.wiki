@@ -37,6 +37,9 @@ defaults:
 validation:
   require_values: true
   key_pattern: "^[A-Z0-9_]+$"
+
+requirements:
+  keyseal: ">=1.1.0"
 ```
 
 ---
@@ -50,6 +53,28 @@ validation:
 **Valid value:** `1`
 
 Must be exactly `1`. Any other value causes `config.Load` to fail.
+
+This is the **config schema version**, not the Keyseal binary version. Binary compatibility is controlled by `requirements.keyseal`.
+
+---
+
+### `requirements`
+
+#### `requirements.keyseal`
+
+**Type:** string  
+**Default:** unset (no requirement)
+
+Optional Masterminds-style semver constraint for the installed Keyseal binary, for example `">=1.1.0"`. Prefer simple `>=X.Y.Z` forms in repositories.
+
+When set:
+
+- Malformed constraints fail config validation.
+- Strict `config.Load` (used by config-backed commands) fails closed before decrypting or mutating secrets if the running binary does not satisfy the constraint.
+- `keyseal doctor` and `keyseal verify` report a dedicated `keyseal version` check.
+- `help`, `--version`, `version`, and `version --check` remain available without loading this field for bootstrap.
+
+Checks are local and use no network access. Unstamped binaries (`dev`, `ci`, and other non-semver stamps) fail closed when a requirement is present. Git-describe stamps like `v1.1.0-6-gfdac110` are normalized to build metadata on `1.1.0` so they satisfy `>=1.1.0`.
 
 ---
 
