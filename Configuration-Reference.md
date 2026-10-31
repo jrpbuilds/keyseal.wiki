@@ -226,7 +226,7 @@ To allow lowercase keys, you could set `"^[A-Za-z0-9_]+$"`, but be aware this re
 **Type:** map of profile name → profile object  
 **Default:** a single empty profile named `"default"`
 
-This section is reserved. The `profiles` structure is parsed and validated by `doctor` (for output path safety), but no command currently executes profiles. The format is documented here for completeness.
+Render profiles group declarative `keyseal render --profile` definitions. They are separate from `access_profiles`, which scope doctor and verify document checks.
 
 ```yaml
 profiles:
@@ -241,9 +241,58 @@ profiles:
         mode: "0600"
 ```
 
-Each profile has a `renders` list. Each render entry describes a set of inputs, a format, and an output path. When profiles are eventually executed, they will provide a way to declare render operations declaratively rather than repeating command-line invocations.
+Each profile has a `renders` list. Each render entry describes a set of inputs, a format, and an output path.
 
-Do not rely on profiles being executed in the current release.
+---
+
+### `access_profiles`
+
+**Type:** map of access profile name → access profile object  
+**Default:** unset (no access profiles)
+
+Access profiles tell `keyseal doctor` and `keyseal verify` which logical documents belong to a role. They do not change how files are encrypted. Private age keys must never appear here.
+
+```yaml
+access_profiles:
+  app-server:
+    include:
+      - production/app
+      - production/monitoring
+    exclude:
+      - controller/**
+  controller:
+    include:
+      - controller/**
+    recipients:
+      - age1controllerpublickey
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `include` | one of `include` or `exclude` | Logical-name globs to validate. Empty means all documents, then subtract `exclude` |
+| `exclude` | one of `include` or `exclude` | Logical-name globs to skip. Exclude wins over include |
+| `recipients` | no | Optional public age recipients (`age1...` / `age1pq1...`) used only by `--identity-profile` |
+
+Logical-name glob rules:
+
+- `*` matches one path segment and does not cross `/`
+- `**` matches zero or more segments
+- `production/app` matches the document stored as `production/app.enc.yaml`
+- empty, absolute, and `..` patterns are rejected
+
+Use:
+
+```sh
+keyseal doctor --profile app-server
+keyseal doctor --identity-profile controller
+keyseal verify --scope production/**
+```
+
+`--identity-profile` loads local age identity material with the same precedence as decrypt (`SOPS_AGE_KEY`, then `SOPS_AGE_KEY_FILE`, then `sops.age_key_file`). When `recipients` is set, at least one loaded public recipient must match. Omit `recipients` when you only want path filtering without that pre-check.
+
+Scoped runs do not open, classify, or decrypt excluded files. Full-repository mode (no selector flags) still inspects every discovered encrypted file.
+
+A contract that lists both in-scope and out-of-scope documents fails under the selected scope. Widen the scope to cover every listed document, or split the contract into role-specific contracts.
 
 ---
 
@@ -251,6 +300,6 @@ Do not rely on profiles being executed in the current release.
 
 `config.Load` applies defaults to any missing or zero-value field after unmarshaling the YAML. A field set explicitly to its zero value (e.g. `require_values: false`) is not overwritten - the override is intentional.
 
-The `"default"` profile key is always present after loading, even if your config does not mention `profiles` at all.
+The `"default"` profile key is always present after loading, even if your config does not mention `profiles` at all. No default `access_profiles` entry is injected.
 
-Config validation runs immediately after defaults are applied. Any validation error (invalid version, bad regexp, unknown format, malformed file mode) is returned as an error from `config.Load` before any command proceeds.
+Config validation runs immediately after defaults are applied. Any validation error (invalid version, bad regexp, unknown format, malformed file mode, invalid access profile) is returned as an error from `config.Load` before any command proceeds.

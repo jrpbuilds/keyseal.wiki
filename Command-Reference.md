@@ -482,24 +482,30 @@ keyseal doctor [flags]
 
 Runs health checks against the repository and reports findings. See [Doctor](Doctor) for detailed coverage of each check.
 
-Doctor validates config, SOPS availability, age availability warnings, `.sops.yaml` readiness, repository layout, plaintext mistakes, placeholder files, and decrypted document shape.
+Doctor validates config, SOPS availability, age availability warnings, `.sops.yaml` readiness, repository layout, plaintext mistakes, placeholder files, and decrypted document shape. By default it checks the full repository. Use a document selector to validate only the documents a role is meant to decrypt.
 
 ### Flags
 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--json` | false | Emit structured JSON instead of human-readable text |
+| `--scope <glob>` | unset | Limit document checks to logical-name globs (repeatable; OR-ed). Exclusive with `--profile` and `--identity-profile` |
+| `--profile <name>` | unset | Limit document checks to an `access_profiles` entry. Exclusive with `--scope` and `--identity-profile`. This is not a render `profiles` name |
+| `--identity-profile <name>` | unset | Same path filter as `--profile`, plus a local age identity availability check. Exclusive with `--scope` and `--profile` |
 
 ### Exit codes
 
-- `0`: all checks passed or produced only warnings
-- `1`: one or more checks failed
+- `0`: all checks passed or produced only warnings or exclusions
+- `1`: one or more checks failed, or an `--identity-profile` identity was unavailable
 
 ### Example
 
 ```sh
 keyseal doctor
 keyseal doctor --json
+keyseal doctor --scope production/**
+keyseal doctor --profile app-server
+keyseal doctor --identity-profile controller
 keyseal doctor --json | jq '.checks[] | select(.status == "fail")'
 ```
 
@@ -511,24 +517,29 @@ keyseal doctor --json | jq '.checks[] | select(.status == "fail")'
 keyseal verify [flags]
 ```
 
-Runs the same non-mutating repository checks as `doctor`, but treats every warning as a failure. Decrypt validation uses the official SOPS Go decrypt library, so read-only CI/deploy runners need age key material but not external `sops` or `age` binaries.
+Runs the same non-mutating repository checks as `doctor`, but treats every warning as a failure. Decrypt validation uses the official SOPS Go decrypt library, so read-only CI/deploy runners need age key material but not external `sops` or `age` binaries. The same `--scope`, `--profile`, and `--identity-profile` selectors are supported.
 
 ### Flags
 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--json` | false | Emit structured JSON instead of concise text |
+| `--scope <glob>` | unset | Limit document checks to logical-name globs (repeatable; OR-ed). Exclusive with `--profile` and `--identity-profile` |
+| `--profile <name>` | unset | Limit document checks to an `access_profiles` entry. Exclusive with `--scope` and `--identity-profile` |
+| `--identity-profile <name>` | unset | Same path filter as `--profile`, plus a local age identity availability check. Exclusive with `--scope` and `--profile` |
 
 ### Exit codes
 
-- `0`: all checks passed with no warnings or failures
-- `1`: one or more checks warned or failed
+- `0`: all checks passed with no warnings, failures, or unavailable identities (exclusions are allowed)
+- `1`: one or more checks warned, failed, or reported an unavailable identity
 
 ### Example
 
 ```sh
 keyseal verify
 keyseal verify --json
+keyseal verify --profile app-server
+keyseal verify --identity-profile controller --json
 ```
 
 ---

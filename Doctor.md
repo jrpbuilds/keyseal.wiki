@@ -1,14 +1,32 @@
 # Doctor
 
-`keyseal doctor` inspects your repository and reports on its health. It is non-destructive - it never writes files or modifies configuration. Exit code is 0 if all checks pass or warn; exit code is 1 if any check fails. After loading `keyseal.yaml`, doctor reports SOPS and age tool availability before deeper repository checks.
+`keyseal doctor` inspects your repository and reports on its health. It is non-destructive - it never writes files or modifies configuration. Exit code is 0 if all checks pass, warn, or are excluded; exit code is 1 if any check fails or an `--identity-profile` identity is unavailable. After loading `keyseal.yaml`, doctor reports SOPS and age tool availability before deeper repository checks.
 
-For CI and release gates, use `keyseal verify`. It runs the same checks but fails on warnings as well as failures.
+For CI and release gates, use `keyseal verify`. It runs the same checks but fails on warnings as well as failures. Both commands accept the same document selectors.
 
 ## Running doctor
 
 ```sh
 keyseal doctor
+keyseal doctor --scope production/**
+keyseal doctor --profile app-server
+keyseal doctor --identity-profile controller
 ```
+
+### Document selectors
+
+By default doctor validates every discovered encrypted document. Repositories with multiple recipient groups can limit checks so intentional access separation is not reported as a failure:
+
+| Flag | Behavior |
+|------|----------|
+| *(none)* | Full repository |
+| `--scope <glob>` | Include logical names matching these globs (repeatable, OR-ed) |
+| `--profile <name>` | Use `access_profiles.<name>` include/exclude |
+| `--identity-profile <name>` | Same path filter, plus local age identity availability |
+
+Only one selector family may be set. A selector that matches no encrypted documents fails. Excluded documents are reported with status `excluded` and are not opened or decrypted. See [Configuration Reference](Configuration-Reference) for `access_profiles` and glob rules.
+
+Under a document selector, a contract that lists both in-scope and out-of-scope documents fails closed. Partial contract checks are not supported — widen the selected scope to cover every listed document, or split the contract. Contracts whose documents are all outside the scope are reported as excluded.
 
 Text output:
 
@@ -41,7 +59,12 @@ keyseal doctor --json
     "warn": 1,
     "fail": 0,
     "skip": 0,
+    "excluded": 0,
+    "unavailable": 0,
     "total": 9
+  },
+  "scope": {
+    "mode": "full"
   },
   "checks": [
     {
@@ -50,11 +73,12 @@ keyseal doctor --json
       "severity": "informational",
       "summary": "keyseal.yaml loaded and valid",
       "details": ["root: .", "extension: .enc.yaml", "binary: sops"]
-    },
-    ...
+    }
   ]
 }
 ```
+
+`scope.mode` is `full`, `glob`, `profile`, or `identity`. Profile runs also set `scope.profile`; glob runs set `scope.patterns`. Status values include `excluded` for documents intentionally skipped by scope and `unavailable` when `--identity-profile` cannot load a matching local age identity.
 
 ## Check reference
 
@@ -264,6 +288,9 @@ SOPS compatibility warnings are intentionally shown in `doctor` and `verify`, no
 | SOPS binary not found | Required only for `add`, `edit`, and `updatekeys`; install sops or set `sops.binary` before mutating files |
 | age binary missing | Install age only on machines that need key generation or inspection; production decrypt needs the age key, not the age CLI |
 | decrypt fails | Check that your age private key is at `SOPS_AGE_KEY_FILE` or `sops.age_key_file` and is readable |
+| decrypt fails for an intentional other-role document | Run doctor with `--profile` / `--identity-profile` / `--scope` for the current role, or use full mode only on machines that hold every recipient |
+| identity unavailable | Provide the age key for that access profile via `SOPS_AGE_KEY`, `SOPS_AGE_KEY_FILE`, or `sops.age_key_file`, or omit `recipients` if the pre-check is not wanted |
+| contract spans inside and outside scope | Widen `--scope` / the access profile to cover every contract document, or split the contract |
 | SOPS compatibility warning | Open and save or re-encrypt the file with a current SOPS CLI on a developer/admin machine, then rerun doctor |
 | Unsafe file mode | Update `defaults.file_mode` in `keyseal.yaml` to `"0600"` or use `--force` deliberately |
 | Relative output path | Use an absolute path in `defaults.output_dir` |
