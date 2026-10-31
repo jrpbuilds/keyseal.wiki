@@ -434,10 +434,10 @@ keyseal render production/platform/app --out ./app.env --mode 0644 --force
 ## exec
 
 ```
-keyseal exec <logical-name...> -- <command...>
+keyseal exec <logical-name...> [flags] -- <command...>
 ```
 
-Decrypts one or more secrets with the official SOPS Go decrypt library, merges their values, and injects them as environment variables into a subprocess. The `--` separator is required. This command does not require external `sops` or `age` binaries; it requires age private key material.
+Decrypts one or more secrets with the official SOPS Go decrypt library, merges their values, and injects them as environment variables into a subprocess. The `--` separator is required. Flags belong before `--`. This command does not require external `sops` or `age` binaries; it requires age private key material.
 
 If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path to the decrypt library unless `SOPS_AGE_KEY_FILE` is already set in the shell.
 
@@ -445,24 +445,57 @@ If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path
 
 At least one logical name before `--` and at least one command token after `--`.
 
-### No flags
+### Flags
 
-`exec` has no command-specific flags.
+| Flag | Description |
+|------|-------------|
+| `--clean-env` | Start the child from an empty environment instead of inheriting the full parent environment |
+| `--keep-env <names>` | With `--clean-env`, copy only these parent variables into the child. Accepts a comma-separated list or repeated flags. Requires `--clean-env`. |
 
 ### Behavior
 
-1. Classifies the named files first: empty or whitespace-only placeholders are skipped, non-empty files without SOPS metadata fail immediately as plaintext-at-encrypted-path errors
-2. Decrypts and merges the remaining usable secrets
-3. Merges secret values with the current environment (`os.Environ()`): secrets override any matching keys in the parent environment; all other parent environment variables are inherited
-4. Runs the command with the merged environment, with stdin/stdout/stderr attached to the current terminal
-5. If the subprocess exits non-zero, `exec` exits with the same code (no error message is printed)
+1. Validates inheritance flags against the current parent environment before decrypting. `--keep-env` without `--clean-env`, invalid variable names, and missing keep names all fail with a clear error and never launch the child
+2. Classifies the named files: empty or whitespace-only placeholders are skipped, non-empty files without SOPS metadata fail immediately as plaintext-at-encrypted-path errors
+3. Decrypts and merges the remaining usable secrets
+4. Builds the child environment:
+   - Default: inherit the full parent environment, then overlay secret values (secrets win on matching keys)
+   - `--clean-env`: start from an empty environment, copy any `--keep-env` parent variables, then overlay secret values (secrets still win)
+5. Runs the command with that environment, with stdin/stdout/stderr attached to the current terminal
+6. If the subprocess exits non-zero, `exec` exits with the same code (no error message is printed)
 
 If every requested file is an empty placeholder, `exec` fails with a clear error instead of launching the child process with no secret values.
+
+A missing name in `--keep-env` fails closed. A parent variable that is set but empty (`HOME=`) is kept. Keyseal does not silently inject platform variables.
+
+### Essential platform variables
+
+`--clean-env` does not add `PATH`, `HOME`, or locale settings for you. Commands that look up other programs from the child environment usually need an explicit keep list. Operators commonly keep:
+
+- `PATH` - find binaries launched by the child process
+- `HOME` - user profile and tool config paths
+- `USER` / `LOGNAME` - identity-aware tools
+- `LANG` / `LC_ALL` - locale and encoding
+- `TERM` - interactive terminal behavior
+- `TMPDIR` - temporary files
+- `TZ` - timezone
+
+Keyseal resolves a slash-free command name (for example `php`) using Keyseal's own `PATH` before starting the child. The child process still has no `PATH` unless you keep it, so programs that the child itself launches may fail until `PATH` is listed in `--keep-env`.
+
+Leave these out of `--keep-env` unless the child truly needs them:
+
+- `SOPS_AGE_KEY` - inline age private key material; keeping it copies the private key into the child
+- `SOPS_AGE_KEY_FILE` - path to age private key material
+- `SSH_AUTH_SOCK` - SSH agent access
+- Cloud and GitHub tokens (`AWS_*`, `GITHUB_TOKEN`, and similar)
+- `http_proxy` / `https_proxy` when they embed credentials
+- `LD_PRELOAD` / `LD_LIBRARY_PATH` - library injection paths
 
 ### Example
 
 ```sh
 keyseal exec production/platform/app -- php artisan migrate
+keyseal exec production/platform/app --clean-env -- /usr/bin/env
+keyseal exec production/platform/app --clean-env --keep-env PATH,HOME,LANG -- php artisan migrate
 keyseal exec production/platform/app production/platform/mail -- ./start.sh
 keyseal exec staging/platform/app -- env | grep APP_
 ```
@@ -470,7 +503,10 @@ keyseal exec staging/platform/app -- env | grep APP_
 ### Common mistakes
 
 - Forgetting the `--` separator: Keyseal cannot distinguish between logical names and command arguments without it
+- Putting flags after `--`: they are passed to the child command instead of Keyseal
 - Expecting `exec` to write a file: it does not; secrets exist only in the subprocess's environment
+- Using bare `--clean-env` and expecting the child to find helper binaries: keep `PATH` explicitly when needed
+- Using `--keep-env` without `--clean-env`: the allowlist only applies to a cleaned environment
 
 ---
 

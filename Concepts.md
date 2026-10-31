@@ -84,7 +84,7 @@ The `kind` field must be `env` - it is the only currently supported kind. The `v
 
 `render` decrypts one or more secrets, merges their `values` maps (last document wins on conflicts), and writes the result to a file or stdout in the requested format (dotenv, JSON, or YAML).
 
-`exec` does the same merge but injects the result into the environment of a subprocess rather than writing a file. The subprocess inherits the current environment, with secret values overlaid.
+`exec` does the same merge but injects the result into the environment of a subprocess rather than writing a file. By default the subprocess inherits the current environment, with secret values overlaid. `--clean-env` starts from an empty environment instead, and `--keep-env` copies an explicit allowlist of parent variables into that cleaned environment. Secret document values always take precedence over retained parent variables.
 
 Neither `render` nor `exec` writes secrets to persistent storage beyond what you explicitly ask for.
 

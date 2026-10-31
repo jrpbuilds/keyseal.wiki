@@ -146,7 +146,11 @@ When multiple secrets are merged, later files win on key conflicts.
 keyseal exec production/platform/app -- php artisan migrate
 ```
 
-Secrets are injected as environment variables into the subprocess. They override any matching keys in the current environment. The subprocess inherits all other environment variables.
+Secrets are injected as environment variables into the subprocess. They override any matching keys in the current environment. By default the subprocess inherits all other environment variables. For a tighter deploy environment, start clean and keep only what the child needs:
+
+```sh
+keyseal exec production/platform/app --clean-env --keep-env PATH,HOME,LANG -- php artisan migrate
+```
 
 ---
 
@@ -198,7 +202,9 @@ On a production/deploy machine that only needs read-only secrets, install Keysea
 ```sh
 cd /srv/my-app/secrets
 SOPS_AGE_KEY_FILE=/etc/keyseal/age.key keyseal render production/platform/app --out /run/secrets/app.env
-SOPS_AGE_KEY_FILE=/etc/keyseal/age.key keyseal exec production/platform/app -- ./start.sh
+SOPS_AGE_KEY_FILE=/etc/keyseal/age.key keyseal exec production/platform/app --clean-env --keep-env PATH,HOME,LANG -- ./start.sh
 ```
+
+`SOPS_AGE_KEY_FILE=... keyseal exec ...` without `--clean-env` remains valid for compatibility, and the child also receives that path unless `--clean-env` is set. The clean-env form above keeps age key material out of the child while still letting Keyseal decrypt.
 
 Servers need the age key, not the age CLI.

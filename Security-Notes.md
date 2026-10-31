@@ -45,6 +45,10 @@ Rendered files should not be committed to the repository. Keep them in `/run/sec
 
 `keyseal exec` injects secrets as environment variables into a subprocess. The values exist in the subprocess's environment but are not written to any file. On Linux, `/proc/<pid>/environ` exposes a process's environment to root and to the process owner - this is a standard OS behavior, not a Keyseal-specific exposure.
 
+By default, `exec` also inherits the operator's full shell environment. That can pass unrelated credentials, proxy settings, or age key material into the child alongside the decrypted secret document. Use `--clean-env` to start from an empty environment, and `--keep-env` to copy only the parent variables the child needs. Secret document values still override matching kept names.
+
+Keeping `SOPS_AGE_KEY` places inline private key material in the child process environment. Prefer leaving age key variables out of `--keep-env` unless the child command itself must decrypt with that key.
+
 ## Repo hygiene
 
 Git history is permanent. If a plaintext secret is ever committed - even in a commit that is later reverted - it remains in the repository's history. Doctor's plaintext detection (`schema.ParseYAMLDocument` succeeds + no SOPS metadata) helps catch this before it happens, but it only works for files currently on disk. It does not scan Git history.
