@@ -450,7 +450,7 @@ At least one logical name before `--` and at least one command token after `--`.
 | Flag | Description |
 |------|-------------|
 | `--clean-env` | Start the child from an empty environment instead of inheriting the full parent environment |
-| `--keep-env <names>` | With `--clean-env`, copy only these parent variables into the child. Accepts a comma-separated list or repeated flags. Requires `--clean-env`. |
+| `--keep-env <names>` | With `--clean-env`, copy only these parent variables into the child. Accepts a comma-separated list or repeated flags. Requires `--clean-env`. Names match the parent environment exactly, including case. |
 
 ### Behavior
 
