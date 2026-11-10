@@ -67,4 +67,16 @@ Prefer simple `>=X.Y.Z` constraints. See [Configuration Reference](Configuration
 
 ## Why does `render` require `--out` or `--stdout` explicitly?
 
-To prevent implicit writes to unexpected locations. The `defaults.output_dir` in `keyseal.yaml` exists as a reference value and is checked by doctor, but `render` does not silently write there. Requiring an explicit destination flag means the output location is always visible at the point of invocation.
+To prevent implicit writes to unexpected locations. The `defaults.output_dir` in `keyseal.yaml` exists as a reference value and is checked by doctor, but `render` does not silently write there. Requiring an explicit destination flag means the output location is always visible at the point of invocation. Selected-key output (`--select`) still requires `--stdout` or `--out` for the same reason: printing or writing decrypted values must be intentional.
+
+## Why does `--require-all` exist?
+
+Without it, `--select` soft-omits absent keys and can succeed with an empty object. That is useful when some keys are optional. For credential fetches where every named key must be present, pass `--require-all` so a missing key exits 2 and writes nothing.
+
+## What do `render` exit codes 2, 3, and 4 mean?
+
+- **2**: `--require-all` and at least one selected key was absent
+- **3**: decryption failed
+- **4**: the file decrypted, but parsing or schema validation failed
+
+Other failures (bad flags, missing files, placeholders, unsafe modes) still exit 1.

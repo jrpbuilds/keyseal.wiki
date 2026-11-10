@@ -195,3 +195,5 @@ keyseal verify
   ansible.builtin.command: keyseal version --check ">=1.1.0"
   changed_when: false
 ```
+
+For selected-key renders in Ansible (`--select` / `--require-all` / `--format json` / `--stdout`), see the Ansible recipe under [render in the Command Reference](Command-Reference#render). Mark every task that touches the registered result with `no_log: true`.

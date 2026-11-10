@@ -372,28 +372,60 @@ Decrypts one or more secrets with the official SOPS Go decrypt library, merges t
 
 If `sops.age_key_file` is configured in `keyseal.yaml`, Keyseal passes that path to the decrypt library unless `SOPS_AGE_KEY_FILE` is already set in the shell.
 
-At least one logical name is required. Multiple names are allowed - later names win on key conflicts.
+At least one logical name is required unless `--profile` is set. Multiple names are allowed - later names win on key conflicts.
 Empty or whitespace-only `.enc.yaml` files are treated as uninitialized placeholders and skipped. If every requested file is an empty placeholder, `render` fails with a clear error instead of producing empty output.
 
 ### Flags
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--format string` | `defaults.output_format` | Output format: `dotenv`, `json`, or `yaml` |
+| `--format string` | `defaults.output_format` | Output format: `dotenv`, `json`, or `yaml`. Prefer `json` for automation |
 | `--out string` | (none) | Write output to this file path |
-| `--stdout` | false | Write output to stdout |
+| `--stdout` | false | Write decrypted secret data to stdout (explicit acknowledgement) |
 | `--mode string` | `defaults.file_mode` | File mode for `--out` (4-digit octal, e.g. `0600`) |
 | `--force` | false | Allow unsafe file modes; overwrite existing output file |
+| `--select KEY[,KEY...]` | unset | After merge, emit only these keys (comma-separated or repeatable). Filters output only; documents are still decrypted in full |
+| `--require-all` | false | With `--select`, fail if any selected key is absent. Writes nothing |
+| `--profile string` | unset | Execute every render defined by this profile in `keyseal.yaml`. Cannot combine with positional names, `--format`, `--out`, `--stdout`, `--mode`, `--select`, or `--require-all` |
+| `--dry-run` | false | With `--profile` only: resolve and validate all inputs, print the plan, write nothing |
 
-`--out` and `--stdout` are mutually exclusive. One is required.
+`--out` and `--stdout` are mutually exclusive. One is required for explicit renders (not `--profile`).
+
+### Selected keys
+
+Without `--select`, the full merged map is rendered.
+
+With `--select`:
+
+- Only named keys that are present after the merge are emitted
+- Empty-string values are present and are rendered
+- Absent keys are omitted unless `--require-all` is set
+- Without `--require-all`, selecting only missing keys succeeds with an empty object (`{}` / empty dotenv / empty YAML mapping)
+- With `--require-all`, any absent selected key exits 2, prints key names only (never values), and writes no body and no `--out` file
+- An empty `--select` list (for example `--select ,,,`) fails before decrypt
+- `--select` does not shrink the decrypt surface: each requested document is still decrypted in full into memory, then filtered before emit
+
+Diagnostics such as skipped-placeholder notices go to stderr so stdout stays parseable.
 
 ### Formats
 
 **dotenv**: `KEY="VALUE"\n` per entry, sorted alphabetically. Escape sequences applied: `\` → `\\`, newline → `\n`, `"` → `\"`.
 
-**json**: JSON object with string keys and values, indented with 2 spaces. Keys are sorted alphabetically by Go's `json.MarshalIndent`.
+**json**: JSON object with string keys and values, indented with 2 spaces. Keys are sorted alphabetically by Go's `json.MarshalIndent`. This is the recommended format for automation because names are preserved.
 
 **yaml**: YAML mapping with all values tagged `!!str` (explicit string type). Keys are sorted alphabetically.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success, including soft omit of missing selected keys when `--require-all` is absent |
+| 1 | Usage or operational failure (bad flags, missing file, plaintext at encrypted path, all placeholders, unsafe mode, unknown profile) |
+| 2 | `--require-all` and at least one selected key is absent |
+| 3 | Decryption failed |
+| 4 | File decrypted, but parsing or schema validation failed |
+
+Error text may include logical names, key names, and paths. It never includes decrypted values.
 
 ### Safety check
 
@@ -421,12 +453,48 @@ keyseal render production/platform/app --out /run/secrets/app.env
 # json to stdout
 keyseal render production/platform/app --stdout --format json
 
+# selected keys for automation (prefer --require-all when credentials are mandatory)
+keyseal render production/platform/app \
+  --select TENANT_DB_USERNAME,TENANT_DB_PASSWORD \
+  --format json \
+  --require-all \
+  --stdout
+
 # merge two secrets, yaml output
 keyseal render production/platform/app production/platform/mail \
   --out /run/secrets/combined.yaml --format yaml
 
 # allow unsafe mode
 keyseal render production/platform/app --out ./app.env --mode 0644 --force
+
+# profile renders from keyseal.yaml
+keyseal render --profile production
+keyseal render --profile production --dry-run
+```
+
+### Ansible
+
+Prefer `--format json --select ... --require-all --stdout` and mark every task that touches the result with `no_log: true`. Do not `debug` the registered variable.
+
+```yaml
+- name: Render selected database credentials
+  ansible.builtin.command: >-
+    keyseal render production/platform/app
+    --select TENANT_DB_USERNAME,TENANT_DB_PASSWORD
+    --format json
+    --require-all
+    --stdout
+  args:
+    chdir: /srv/my-app/secrets
+  register: keyseal_db
+  changed_when: false
+  no_log: true
+
+- name: Use selected credentials
+  ansible.builtin.set_fact:
+    tenant_db_username: "{{ (keyseal_db.stdout | from_json).TENANT_DB_USERNAME }}"
+    tenant_db_password: "{{ (keyseal_db.stdout | from_json).TENANT_DB_PASSWORD }}"
+  no_log: true
 ```
 
 ---

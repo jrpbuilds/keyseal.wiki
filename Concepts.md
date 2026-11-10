@@ -82,7 +82,7 @@ The `kind` field must be `env` - it is the only currently supported kind. The `v
 
 ## Render and exec
 
-`render` decrypts one or more secrets, merges their `values` maps (last document wins on conflicts), and writes the result to a file or stdout in the requested format (dotenv, JSON, or YAML).
+`render` decrypts one or more secrets, merges their `values` maps (last document wins on conflicts), and writes the result to a file or stdout in the requested format (dotenv, JSON, or YAML). `--select` can emit only named keys after that merge; it filters output and does not change which documents are decrypted. `render --profile` executes declarative render definitions from `keyseal.yaml`.
 
 `exec` does the same merge but injects the result into the environment of a subprocess rather than writing a file. By default the subprocess inherits the current environment, with secret values overlaid. `--clean-env` starts from an empty environment instead, and `--keep-env` copies an explicit allowlist of parent variables into that cleaned environment. Secret document values always take precedence over retained parent variables.
 
@@ -103,4 +103,3 @@ Exit code is 0 if all checks pass or warn. Exit code is 1 if any check fails. Se
 - **No secret server.** There is no daemon, API, or persistent process.
 - **No encryption implementation.** Keyseal uses the official SOPS Go decrypt library for read-only decrypt and the external SOPS CLI for mutation. If SOPS CLI is not installed, Keyseal cannot add, edit, or updatekeys, but render/exec/validation can still decrypt with age key material.
 - **No Kubernetes, AWS, GCP, or Vault backend.** Keyseal works with age keys. It does not support cloud KMS or other backends that SOPS itself supports - though nothing prevents you from configuring SOPS to use those backends independently.
-- **No profiles execution.** The `profiles` section of `keyseal.yaml` is reserved for future use. It is parsed and validated but no command currently uses it.

@@ -39,6 +39,10 @@ If the process is killed between writing the temp file and removing it, the plai
 
 `keyseal render --out <path>` writes decrypted secret values to a file. Once that file exists, it is a plaintext copy of your secrets. The default mode is `0600` (owner-readable only). Doctor warns if the configured default mode has group or world bits.
 
+`keyseal render --stdout` is the explicit acknowledgement that decrypted values may be printed. Selected-key output (`--select`) is still plaintext for the keys that are emitted. Prefer `--require-all` when missing credentials must fail the play, and use Ansible `no_log: true` on every task that runs render or reads the registered result. Do not `debug` that variable.
+
+`--select` filters what is emitted. It does not shrink the decrypt surface: each requested document is still decrypted in full into memory, then filtered before write. Treat age key access and document selection as the real trust boundary.
+
 Rendered files should not be committed to the repository. Keep them in `/run/secrets/` or equivalent memory-backed paths on production systems. Avoid writing them to directories that are synced, backed up, or otherwise persisted beyond the lifetime of the process that needs them.
 
 ## `exec` does not write files
