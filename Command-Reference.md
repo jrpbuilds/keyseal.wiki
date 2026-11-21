@@ -294,34 +294,44 @@ keyseal history production/platform/app --oneline
 ## commit
 
 ```
-keyseal commit [flags]
+keyseal commit [logical-name...] [flags]
 ```
 
 Stages current Keyseal-managed changes and creates a Git commit.
 
-It stages only:
+With no logical names, it stages only:
 
 - encrypted secret files
 - `keyseal.yaml`
 - `.sops.yaml`
 
-It does not run `git add .`.
+With one or more logical names, it stages only those documents. Config files are not included unless they are selected through the no-argument path.
+
+It does not run `git add .`. Unrelated staged and unstaged files stay untouched.
 
 ### Flags
 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `-m, --message string` | generated | Commit message. If omitted, Keyseal uses a blunt count-based default |
+| `--dry-run` | false | List the exact repo-relative paths that would be staged, then exit without changing Git |
 
 ### Behavior
 
 If no Keyseal-managed files are changed, the command fails with `nothing to commit`.
+
+Named commits refuse the whole operation before touching Git when any name is missing, unchanged, ambiguous, or invalid. On success they print the commit message, then the committed logical names. They never print decrypted content.
+
+`--dry-run` works with or without logical names and does not create a commit.
 
 ### Example
 
 ```sh
 keyseal commit
 keyseal commit -m "Rotate Stripe webhook secret"
+keyseal commit production/app-next.env production/provisioner-next.env \
+  -m "chore(secrets): prepare production release"
+keyseal commit production/app-next.env --dry-run
 ```
 
 ---

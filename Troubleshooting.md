@@ -252,6 +252,12 @@ keyseal edit production/platform/app
 
 The same message can appear on `edit --commit`, `rollback --commit`, or `updatekeys --commit` when the command completed but did not leave any change to stage.
 
+When you pass logical names, a missing or unchanged name fails the whole commit before anything is staged. Preview the selection first:
+
+```sh
+keyseal commit production/platform/app --dry-run
+```
+
 **Fix:** Check the filtered status view first:
 
 ```sh

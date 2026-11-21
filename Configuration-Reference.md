@@ -191,7 +191,7 @@ Command-line flags take precedence:
 3. `--no-commit` suppresses commit
 4. `git.auto_commit` provides the default when no commit flags are passed
 
-`keyseal commit` is separate. It stages current Keyseal-managed changes and commits them regardless of `git.auto_commit`.
+`keyseal commit` is separate. It stages current Keyseal-managed changes and commits them regardless of `git.auto_commit`. Optional logical names restrict staging to those documents, and `--dry-run` lists the paths that would be staged without creating a commit.
 
 ---
 
