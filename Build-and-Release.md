@@ -26,10 +26,10 @@ The build cache is written to `.cache/go-build/` by default (controlled by the e
 | `test` | Runs `go test ./...` |
 | `fmt` | Formats all Go files under `cmd/` and `internal/` with `gofmt -w` |
 | `fmt-check` | Checks formatting without modifying; fails if any file is unformatted |
-| `check` | Runs `fmt-check`, then `test`, then `build` (in that order) |
+| `check` | Runs `fmt-check`, `vet`, `test`, `test-race`, `vulncheck`, then `build` |
 | `run` | `go run ./cmd/keyseal` - no ldflags, version will be `dev` |
 | `tidy` | Runs `go mod tidy` |
-| `dist` | Builds release archives for all four platforms |
+| `dist` | Builds release archives, Linux packages, and checksums for all supported platforms |
 
 `check` is the gate before a release. It must pass cleanly.
 
@@ -58,7 +58,7 @@ A checksum file is generated alongside the archives:
 dist/keyseal_v1.0.0_checksums.txt
 ```
 
-This uses `sha256sum` on Linux or `shasum -a 256` on macOS. The checksum file covers all `.tar.gz` archives in `dist/`.
+This uses `sha256sum` on Linux or `shasum -a 256` on macOS. The checksum file covers the `.tar.gz` archives plus Linux `.deb` and `.rpm` packages in `dist/`.
 
 The `dist/` directory is removed and recreated at the start of each `dist` run, so you always get a clean set of archives.
 
@@ -87,7 +87,7 @@ The `keyseal version` output reflects whatever was stamped at build time. To ver
 ```sh
 keyseal version
 # should show tag, commit, and date - not "dev" or "unknown"
-keyseal version --check ">=1.1.0"
+keyseal version --check ">=1.2.0"
 ```
 
 ### Compatibility comparison rules
@@ -106,45 +106,47 @@ Prefer stamped release tags for binaries used against repositories that declare 
 `.github/workflows/ci.yml` runs on every push and pull request:
 
 1. `make fmt-check` - formatting gate
-2. `make test` - full test suite
-3. `make build VERSION=ci COMMIT=${GITHUB_SHA} DATE=...` - compilation check
+2. `make vet` - static checks
+3. `make test` and `make test-race` - full test suite
+4. `make vulncheck` - vulnerability scan
+5. `make build VERSION=ci COMMIT=${GITHUB_SHA} DATE=...` - compilation check
 
-This uses Go 1.25 on `ubuntu-latest`.
+This uses Go 1.27.x on `ubuntu-latest`.
 
 ## Release workflow
 
 `.github/workflows/release.yml` runs on pushes of tags matching `v*`:
 
-1. `make check` - fmt + test + build
+1. `make check` - fmt, vet, test, race, vulncheck, build
 2. Extract the matching `CHANGELOG.md` section for the tag (fails the job if not found)
-3. `make dist VERSION=${GITHUB_REF_NAME} COMMIT=${GITHUB_SHA} DATE=...` - all four platform archives
-4. Publishes the changelog section, archives, and checksums file to a GitHub Release via `softprops/action-gh-release`
+3. `make dist VERSION=${GITHUB_REF_NAME} COMMIT=${GITHUB_SHA} DATE=...` - archives, Linux packages, and checksums
+4. Publishes the changelog section and artifacts to a GitHub Release via `softprops/action-gh-release`
 
 To cut a release:
 
-1. Add a `## vX.Y.Z` section to `CHANGELOG.md` and commit it.
+1. Add a `## vX.Y.Z` section to `CHANGELOG.md` and commit it. The heading must match the tag exactly, with no extra text.
 2. Tag and push:
 
 ```sh
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
-The release workflow runs automatically. The resulting GitHub Release body is the `## v1.0.0` section from `CHANGELOG.md`. The release will have four `.tar.gz` archives and a checksums file attached.
+The release workflow runs automatically. The resulting GitHub Release body is the `## v1.2.0` section from `CHANGELOG.md`. The release includes platform `.tar.gz` archives, Linux `.deb` and `.rpm` packages, and a checksums file.
 
 ## Release notes
 
 Release notes are extracted directly from `CHANGELOG.md`. The workflow looks for a heading that exactly matches the tag:
 
 ```
-## v1.0.0
+## v1.2.0
 ```
 
 Everything between that heading and the next `## ` heading becomes the release body. The heading itself is not included.
 
 **If the tag has no matching section, the release job fails** with a clear error pointing at the missing entry. Do not push a tag without a corresponding changelog section.
 
-The heading format must be `## vX.Y.Z` — no brackets, no extra text on the heading line.
+The heading format must be `## vX.Y.Z` — no brackets, no date, no extra text on the heading line.
 
 ## Development builds
 

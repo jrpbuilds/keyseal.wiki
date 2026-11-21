@@ -46,7 +46,7 @@ Used for:
 
 Servers need the age key, not the age CLI.
 
-**Go 1.25 or later** is required to build from source.
+**Go 1.27 or later** is required to build from source.
 
 ---
 
