@@ -17,7 +17,10 @@ Used for:
 - `keyseal add`
 - `keyseal edit`
 - `keyseal updatekeys`
+- `keyseal clone`, `set`, `unset`, `generate`, and `import`
 - encrypting, editing, or rotating encrypted files
+
+Keyseal's supported SOPS baseline is 3.9 or newer. The CLI checks that `sops --version` runs. It does not reject an older binary that still answers that check. CI tests with SOPS 3.13.3.
 
 The age CLI is useful here for key generation and inspection:
 
@@ -52,27 +55,48 @@ Servers need the age key, not the age CLI.
 
 ## Release binaries
 
-Pre-built archives for the four supported platforms are attached to each tagged GitHub release:
+Each tagged GitHub release includes archives, Linux packages, and one checksum file. Archive names keep the `v` from the tag. Package filenames drop that `v` because the packager stores a numeric version.
+
+Archives, for v1.2.0:
 
 ```
-keyseal_<version>_linux_amd64.tar.gz
-keyseal_<version>_linux_arm64.tar.gz
-keyseal_<version>_darwin_amd64.tar.gz
-keyseal_<version>_darwin_arm64.tar.gz
-keyseal_<version>_checksums.txt
+keyseal_v1.2.0_linux_amd64.tar.gz
+keyseal_v1.2.0_linux_arm64.tar.gz
+keyseal_v1.2.0_darwin_amd64.tar.gz
+keyseal_v1.2.0_darwin_arm64.tar.gz
 ```
 
-Each archive contains the `keyseal` binary, `README.md`, and `LICENSE`.
+Each archive contains `keyseal`, `README.md`, and `LICENSE` inside a directory of the same name as the archive without `.tar.gz`.
+
+Linux packages, for v1.2.0:
+
+```
+keyseal_1.2.0_amd64.deb
+keyseal_1.2.0_arm64.deb
+keyseal-1.2.0-1.x86_64.rpm
+keyseal-1.2.0-1.aarch64.rpm
+```
+
+`keyseal_v1.2.0_checksums.txt` covers the archives and the packages.
 
 ```sh
-# example: linux amd64
-curl -LO https://github.com/jrpbuilds/keyseal/releases/download/v1.0.0/keyseal_v1.0.0_linux_amd64.tar.gz
-tar xzf keyseal_v1.0.0_linux_amd64.tar.gz
-sudo mv keyseal /usr/local/bin/
-
-# verify checksum before moving the binary
-sha256sum -c keyseal_v1.0.0_checksums.txt --ignore-missing
+# example: linux amd64 archive
+curl -LO https://github.com/jrpbuilds/keyseal/releases/download/v1.2.0/keyseal_v1.2.0_linux_amd64.tar.gz
+curl -LO https://github.com/jrpbuilds/keyseal/releases/download/v1.2.0/keyseal_v1.2.0_checksums.txt
+sha256sum -c keyseal_v1.2.0_checksums.txt --ignore-missing
+tar xzf keyseal_v1.2.0_linux_amd64.tar.gz
+sudo mv keyseal_v1.2.0_linux_amd64/keyseal /usr/local/bin/
 ```
+
+```sh
+# Debian/Ubuntu amd64
+sudo dpkg -i keyseal_1.2.0_amd64.deb
+
+# RHEL/Fedora/SUSE x86_64
+sudo rpm -i keyseal-1.2.0-1.x86_64.rpm
+```
+
+Arm64 packages are `keyseal_1.2.0_arm64.deb` and `keyseal-1.2.0-1.aarch64.rpm`. Verify those against the same checksum file before installing.
 
 ---
 
@@ -118,7 +142,7 @@ keyseal version
 
 ## SOPS binary path
 
-`sops.binary` is only used for mutating SOPS CLI operations (`add`, `edit`, and `updatekeys`). Read-only decrypt/render/exec/validation paths do not use this binary.
+`sops.binary` is only used for mutating SOPS CLI operations (`add`, `edit`, `updatekeys`, `clone`, `set`, `unset`, `generate`, and `import`). Read-only decrypt, render, exec, inspect, compare, semantic diff, and validation paths do not use this binary.
 
 If SOPS is installed outside `PATH` on a developer/admin machine, override it in `keyseal.yaml`:
 
@@ -179,7 +203,7 @@ SOPS_AGE_KEY_FILE=/etc/keyseal/age.key \
   /usr/local/bin/keyseal render production/platform/app --out /run/secrets/app.env
 ```
 
-The same host can run `keyseal exec` or `keyseal verify` with the same age key material. If that host ever needs to run `keyseal add`, `keyseal edit`, or `keyseal updatekeys`, install the external SOPS binary first.
+The same host can run `keyseal exec` or `keyseal verify` with the same age key material. If that host ever needs to run `keyseal add`, `keyseal edit`, `keyseal updatekeys`, or the mutation commands (`clone`, `set`, `unset`, `generate`, `import`), install the external SOPS binary first.
 
 ### CI and Ansible
 

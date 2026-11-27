@@ -68,11 +68,15 @@ keyseal doctor --json
   },
   "checks": [
     {
-      "name": "keyseal config",
+      "name": "keyseal.yaml",
       "status": "ok",
       "severity": "informational",
-      "summary": "keyseal.yaml loaded and valid",
-      "details": ["root: .", "extension: .enc.yaml", "binary: sops"]
+      "summary": "Parsed and validated keyseal.yaml",
+      "details": [
+        "repository.root resolves from \".\".",
+        "Encrypted extension is \".enc.yaml\".",
+        "Configured SOPS binary is \"sops\"."
+      ]
     }
   ]
 }
@@ -86,7 +90,7 @@ Checks run in a fixed order. Some checks gate later checks - if config fails to 
 
 ---
 
-### keyseal config
+### keyseal.yaml
 
 **What it checks:** Whether `keyseal.yaml` exists in the current directory and loads without errors.
 
@@ -227,7 +231,7 @@ Doctor warns rather than fails - having a non-strict default mode is a configura
 
 **Warn conditions:** A path that is valid but relative (relative paths make it easy to accidentally commit rendered output files).
 
-**Note:** The `profiles` section is not currently executed by any command, but these paths are still validated so you do not have insecure or surprising defaults when profiles are used.
+**Note:** `keyseal render --profile` executes `profiles`. Doctor still validates these paths so a profile cannot point at an empty path or a path that traverses outside the working directory.
 
 ---
 

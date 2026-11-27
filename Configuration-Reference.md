@@ -40,6 +40,26 @@ validation:
 
 requirements:
   keyseal: ">=1.1.0"
+
+contracts:
+  production-app:
+    documents:
+      - production/platform/app
+    required:
+      - APP_KEY
+      - DB_PASSWORD
+    forbidden:
+      - TWILIO_TOKEN
+    rules:
+      - key: DB_PASSWORD
+        min_length: 16
+      - key: APP_KEY
+        non_empty: true
+      - when:
+          key: FEATURE_BILLING
+          equals: "true"
+        require:
+          - BILLING_WEBHOOK_SECRET
 ```
 
 ---
@@ -296,10 +316,78 @@ A contract that lists both in-scope and out-of-scope documents fails under the s
 
 ---
 
+### `contracts`
+
+**Type:** map of contract name → contract object, or a `from` file  
+**Default:** unset (no contracts)
+
+Contracts declare which keys must or must not be present, and extra rules about those keys. Names must match `^[A-Za-z0-9][A-Za-z0-9_-]*$`. Key names in a contract must match `validation.key_pattern`.
+
+`keyseal doctor` checks that each definition loads and that every listed document exists. It does not decrypt to test the rules. `keyseal verify` and `keyseal validate <name>` decrypt the listed documents and evaluate the rules. They report key names and failed rules, never values.
+
+```yaml
+contracts:
+  production-app:
+    documents:
+      - production/platform/app
+      - production/platform/app-next
+    required:
+      - APP_KEY
+      - DB_PASSWORD
+    forbidden:
+      - TWILIO_TOKEN
+    rules:
+      - key: DB_PASSWORD
+        min_length: 16
+      - key: APP_KEY
+        non_empty: true
+      - key: APP_ENV
+        matches: '^production$'
+      - equals:
+          - key: API_TOKEN
+            document: production/platform/app
+          - key: API_TOKEN
+            document: production/platform/app-next
+      - distinct:
+          - DB_PASSWORD
+          - REDIS_PASSWORD
+      - when:
+          key: FEATURE_BILLING
+          equals: "true"
+        require:
+          - BILLING_WEBHOOK_SECRET
+```
+
+A contract body is either inline or a single `from` path. `from` cannot be combined with `documents`, `required`, `forbidden`, or `rules`. The path is relative to the directory that contains `keyseal.yaml`, must already be normalized (no `..`, no absolute path), and the file itself must not contain another `from`. The file body uses the same fields as an inline contract.
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `documents` | yes, unless `from` | Logical names this contract covers. At least one, no duplicates |
+| `required` | no | Keys that must be present after the documents are merged. Later documents win on key conflicts, same as `render` |
+| `forbidden` | no | Keys that must be absent from every listed document. A forbidden key cannot also be required or constrained by a positive rule |
+| `rules` | no | Extra constraints. Each rule sets exactly one of `key`, `equals`, `not_equals`, `distinct`, or `when` |
+| `from` | no | Relative path to a file that holds the contract body |
+
+`required` and `forbidden` are checked against the merged values and each document respectively. A key rule applies to the merged value and sets exactly one of:
+
+| Rule field | Meaning |
+|------------|---------|
+| `non_empty: true` | The key is present and its value is not empty or whitespace |
+| `min_length: N` | The value has at least N characters (Unicode code points). `N` is at least 1. The failure message does not include the actual length or value |
+| `matches: <regex>` | The value matches this Go regular expression. The pattern is not empty |
+
+`equals` and `not_equals` list at least two key refs. A ref is `{key: NAME}` for the merged value, or `{key: NAME, document: logical-name}` for one listed document. The same ref cannot be listed twice. `distinct` lists at least two key names and requires their merged values to differ.
+
+`when` requires `when.key`, `when.equals`, and `require`. When the merged value of `when.key` equals `when.equals` exactly, every key in `require` must be present. If the `when` key is absent or different, the rule does not apply.
+
+Evaluation fails closed if a listed document is missing, still an empty placeholder, plaintext at an encrypted path, or cannot be decrypted. Sibling documents are not decrypted after one of those failures.
+
+---
+
 ## Config loading behavior
 
 `config.Load` applies defaults to any missing or zero-value field after unmarshaling the YAML. A field set explicitly to its zero value (e.g. `require_values: false`) is not overwritten - the override is intentional.
 
 The `"default"` profile key is always present after loading, even if your config does not mention `profiles` at all. No default `access_profiles` entry is injected.
 
-Config validation runs immediately after defaults are applied. Any validation error (invalid version, bad regexp, unknown format, malformed file mode, invalid access profile) is returned as an error from `config.Load` before any command proceeds.
+Config validation runs immediately after defaults are applied. Any validation error (invalid version, bad regexp, unknown format, malformed file mode, invalid access profile, invalid contract) is returned as an error from `config.Load` before any command proceeds. A contract definition problem fails that load on the first problem. `doctor` loads leniently so it can report the contract problem as its own check instead of stopping the whole report.

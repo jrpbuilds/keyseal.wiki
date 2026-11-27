@@ -173,6 +173,160 @@ keyseal edit production/platform/app -m "Update app secret"
 
 ---
 
+## clone
+
+```
+keyseal clone <source> <destination> [flags]
+```
+
+Copies an encrypted document to a new logical name. Keyseal decrypts the source in memory, sets the document name to the destination, and re-encrypts it with the `.sops.yaml` creation rule for the destination path. Plaintext is not written to disk. The ciphertext is verified before it replaces anything: it must contain SOPS metadata, decrypt back to the intended document, and not leave values unencrypted. An existing destination is left alone unless `--force` is set. On failure the destination is not written.
+
+`clone`, `set`, `unset`, `generate`, and `import` all need the external SOPS CLI. They print key names and actions (`added`, `updated`, `unchanged`, `removed`), never values. `--commit` commits only the file that command changed. `-m` implies `--commit`. `--no-commit` wins over `git.auto_commit`. `--commit` and `--no-commit` cannot be used together.
+
+### Arguments
+
+| Argument | Description |
+|----------|-------------|
+| `source` | Logical name of the document to copy |
+| `destination` | Logical name to create |
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--force` | false | Replace an existing destination document |
+| `--commit` | false | Stage the new document and create a Git commit |
+| `--no-commit` | false | Do not commit, even when `git.auto_commit` is true |
+| `-m, --message string` | (empty) | Git commit message. Implies `--commit` |
+
+### Example
+
+```sh
+keyseal clone production/platform/app production/platform/app-next
+keyseal clone production/platform/app production/platform/app-next -m "Prepare app release candidate"
+```
+
+---
+
+## set
+
+```
+keyseal set <logical-name> <KEY> (--stdin | --fd N) [flags]
+```
+
+Sets or replaces one key without opening an editor. The value is read from stdin or from an inherited file descriptor. It is never accepted as an argument. One trailing newline is removed. When stdin is a terminal, Keyseal prompts without echoing the value. Exactly one of `--stdin` or `--fd` is required. `--fd` must be 3 or higher.
+
+The key must match `validation.key_pattern`. The document is re-encrypted and verified before it replaces the original. If verification fails, the original file is left unchanged.
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--stdin` | false | Read the value from standard input |
+| `--fd N` | unset | Read the value from this inherited file descriptor (3 or higher) |
+| `--commit` | false | Stage this document and create a Git commit |
+| `--no-commit` | false | Do not commit, even when `git.auto_commit` is true |
+| `-m, --message string` | (empty) | Git commit message. Implies `--commit` |
+
+### Example
+
+```sh
+printf '%s' "$STRIPE_SECRET_KEY" | keyseal set production/platform/app-next STRIPE_SECRET_KEY --stdin
+keyseal set production/platform/app-next STRIPE_SECRET_KEY --stdin
+keyseal set production/platform/app-next STRIPE_SECRET_KEY --fd 3 3< ./stripe-key.txt
+```
+
+---
+
+## unset
+
+```
+keyseal unset <logical-name> <KEY>... [flags]
+```
+
+Removes one or more keys in a single transaction. If any requested key is absent, the command fails and the file is not changed. Key names must match `validation.key_pattern` and must not be repeated.
+
+Uses the same verify-before-replace rules as `set`.
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--commit` | false | Stage this document and create a Git commit |
+| `--no-commit` | false | Do not commit, even when `git.auto_commit` is true |
+| `-m, --message string` | (empty) | Git commit message. Implies `--commit` |
+
+### Example
+
+```sh
+keyseal unset production/platform/app-next TWILIO_TOKEN
+keyseal unset production/platform/app-next TWILIO_SID TWILIO_TOKEN -m "Remove Twilio credentials"
+```
+
+---
+
+## generate
+
+```
+keyseal generate <logical-name> <KEY>... [flags]
+```
+
+Sets one or more keys to independent random values from the operating system's secure random source. Existing keys are replaced. Generated values are never printed.
+
+Each value is `--bytes` random bytes, encoded as `base64url` (URL-safe, unpadded; the default), `base64` (standard, padded), or `hex` (lowercase). `--bytes` must be from 16 through 1024. The default is 32.
+
+Uses the same verify-before-replace and commit flags as `set`.
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--bytes N` | 32 | Random bytes per value (16-1024) |
+| `--encoding string` | `base64url` | `base64url`, `base64`, or `hex` |
+| `--commit` | false | Stage this document and create a Git commit |
+| `--no-commit` | false | Do not commit, even when `git.auto_commit` is true |
+| `-m, --message string` | (empty) | Git commit message. Implies `--commit` |
+
+### Example
+
+```sh
+keyseal generate production/platform/app-next APP_SIGNING_KEY --bytes 32
+keyseal generate production/platform/app-next DB_PASSWORD REDIS_PASSWORD --encoding hex
+```
+
+---
+
+## import
+
+```
+keyseal import <logical-name> --from-env-file <path> --keys KEY[,KEY...] [flags]
+```
+
+Copies the listed keys from a dotenv file into an encrypted document as one transaction. Only keys named in `--keys` are read. If any listed key is missing or empty in the file, nothing is changed. Keyseal does not modify or delete the source file.
+
+Supported lines are `KEY=value`, `KEY="escaped"`, `KEY='literal'`, an optional `export` prefix, and `#` comments.
+
+Uses the same verify-before-replace and commit flags as `set`.
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--from-env-file string` | (required) | Dotenv file to read |
+| `--keys KEY[,KEY...]` | (required) | Keys to import |
+| `--commit` | false | Stage this document and create a Git commit |
+| `--no-commit` | false | Do not commit, even when `git.auto_commit` is true |
+| `-m, --message string` | (empty) | Git commit message. Implies `--commit` |
+
+### Example
+
+```sh
+keyseal import production/platform/app-next --from-env-file ./intake.env --keys STRIPE_SECRET_KEY,STRIPE_PUBLIC_KEY
+keyseal import production/platform/app-next --from-env-file ./intake.env --keys STRIPE_SECRET_KEY -m "Prepare app candidate"
+```
+
+---
+
 ## updatekeys
 
 ```
@@ -255,15 +409,113 @@ keyseal status --json
 ## diff
 
 ```
-keyseal diff <logical-name>
+keyseal diff <logical-name> [flags]
 ```
 
-Resolves the logical name to an encrypted file path, then runs `git diff -- <file>`.
+Resolves the logical name to an encrypted file path, then runs `git diff -- <file>`. This is read-only and works in a dirty repository. The default diff is ciphertext. It does not decrypt and does not show values as plaintext beyond whatever Git prints from the encrypted file.
+
+`--semantic` decrypts the working tree and a Git revision in memory and reports each key as `equal`, `different`, `added`, or `removed` without showing values. The revision is the baseline (left) and the working tree is the candidate (right). The default revision is `HEAD`. Staged and unstaged edits both appear. Semantic diff needs your age key. A file that exists on only one side is treated as a document with no keys, so an added or deleted file can still be compared. If both sides are absent, the command fails.
+
+`--to`, `--json`, `--key`, `--show-length`, `--show-type`, `--fingerprint`, `--assert-equal`, and `--assert-unequal` require `--semantic`.
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--semantic` | false | Compare decrypted key states instead of printing `git diff` |
+| `--to <revision>` | `HEAD` with `--semantic` | Git revision to compare against |
+| `--json` | false | Emit structured JSON. Requires `--semantic` |
+| `--key <name>` | unset | Limit the report to this key. Repeat for several keys. Requires `--semantic` |
+| `--show-length` | false | Also report each value's length in characters. Requires `--semantic` |
+| `--show-type` | false | Also report each value's YAML type. Requires `--semantic` |
+| `--fingerprint` | false | Also report a keyed fingerprint of each value. Requires `--semantic` and `KEYSEAL_FINGERPRINT_KEY_FILE` |
+| `--assert-equal` | false | Exit 1 unless every compared key is equal. Requires `--semantic` |
+| `--assert-unequal` | false | Exit 1 unless at least one compared key differs. Requires `--semantic` |
+
+`--assert-equal` and `--assert-unequal` cannot be used together. A failed assertion or a read problem exits 1 after the report is printed. Values are never included.
+
+See [inspect](#inspect) for fingerprint key file rules and report states.
 
 ### Example
 
 ```sh
 keyseal diff production/platform/app
+keyseal diff production/platform/app --semantic
+keyseal diff production/platform/app --semantic --to abc1234 --json --assert-equal
+```
+
+---
+
+## inspect
+
+```
+keyseal inspect <logical-name> [flags]
+```
+
+Decrypts one secret document in memory and reports each key without its value. A key is `present` (non-empty text, including whitespace), `empty` (exactly `""`), `missing`, or `non_scalar` (a mapping, sequence, or alias).
+
+`--redacted` defaults to true and cannot be turned off. `--redacted=false` is rejected.
+
+A missing file, an empty placeholder, plaintext at an encrypted path, or a decrypt failure exits 1. `--to` reads the document as it was at a Git revision instead of the working tree, and therefore needs a Git repository.
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--redacted` | true | Report states only. Accepted for clarity; redaction cannot be turned off |
+| `--to <revision>` | (working tree) | Git revision to read |
+| `--json` | false | Emit structured JSON |
+| `--key <name>` | unset | Limit the report to this key. Repeat for several keys |
+| `--show-length` | false | Also report each value's length in characters |
+| `--show-type` | false | Also report each value's YAML type (`str`, `int`, `bool`, `float`, `null`, `binary`, `timestamp`, `non_scalar`, or `unknown`) |
+| `--fingerprint` | false | Also report a keyed fingerprint of each value |
+
+`--fingerprint` reads the key from `KEYSEAL_FINGERPRINT_KEY_FILE`. That file must exist and contain at least 32 bytes and at most 64 KiB. The fingerprint is metadata about the value. It is not the value.
+
+`compare` and `diff --semantic` use the same `--json`, `--key`, `--show-length`, `--show-type`, and `--fingerprint` flags.
+
+Text output is one header line (`name=`, `source=worktree` or `source=revision`) and one line per key, for example `APP_KEY state=present`. JSON reports `keys` as an array after a successful read and `null` when the document was not read. `passed` is false when the command will exit 1.
+
+### Example
+
+```sh
+keyseal inspect production/platform/app
+keyseal inspect production/platform/app --json --key DATABASE_URL --show-length --show-type
+keyseal inspect production/platform/app --to abc1234
+```
+
+---
+
+## compare
+
+```
+keyseal compare <left-logical-name> <right-logical-name> [flags]
+```
+
+Decrypts two secret documents in memory and reports each key as `equal`, `different`, `added`, or `removed`. The left document is the baseline and the right document is the candidate. Values are never printed.
+
+Comparing two working-tree documents does not need a Git repository. A missing file, an empty placeholder, plaintext at an encrypted path, or a decrypt failure exits 1.
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--json` | false | Emit structured JSON |
+| `--key <name>` | unset | Limit the report to this key. Repeat for several keys |
+| `--show-length` | false | Also report each value's length in characters |
+| `--show-type` | false | Also report each value's YAML type |
+| `--fingerprint` | false | Also report a keyed fingerprint. Needs `KEYSEAL_FINGERPRINT_KEY_FILE`; see [inspect](#inspect) |
+| `--assert-equal` | false | Exit 1 unless every compared key is equal |
+| `--assert-unequal` | false | Exit 1 unless at least one compared key differs |
+
+`--assert-equal` and `--assert-unequal` cannot be used together. An assertion needs two encrypted documents that were read successfully. A missing side cannot satisfy it. The report is printed before the exit code is set.
+
+### Example
+
+```sh
+keyseal compare production/platform/app production/platform/app-next
+keyseal compare production/platform/app production/platform/app-next --key CENTRAL_API_SECRET --assert-equal
+keyseal compare production/platform/app production/platform/app-next --assert-unequal --json
 ```
 
 ---
@@ -631,7 +883,7 @@ keyseal doctor --json | jq '.checks[] | select(.status == "fail")'
 keyseal verify [flags]
 ```
 
-Runs the same non-mutating repository checks as `doctor`, but treats every warning as a failure. Decrypt validation uses the official SOPS Go decrypt library, so read-only CI/deploy runners need age key material but not external `sops` or `age` binaries. The same `--scope`, `--profile`, and `--identity-profile` selectors are supported.
+Runs the same non-mutating repository checks as `doctor`, but treats every warning as a failure. It also evaluates every declarative secret contract against decrypted values and does not print those values. For a contract that decoded successfully, verify replaces doctor's definition check with that evaluation. A contract whose definition failed to load keeps the definition failure. Decrypt validation uses the official SOPS Go decrypt library, so read-only CI/deploy runners need age key material but not external `sops` or `age` binaries. The same `--scope`, `--profile`, and `--identity-profile` selectors are supported, and only one of those families may be set.
 
 ### Flags
 
@@ -655,6 +907,33 @@ keyseal verify --json
 keyseal verify --profile app-server
 keyseal verify --identity-profile controller --json
 ```
+
+---
+
+## validate
+
+```
+keyseal validate <contract> [flags]
+```
+
+Evaluates one named contract from `keyseal.yaml` against decrypted values. Output names keys and failed rules. It does not display secret values.
+
+`doctor` checks that contract definitions and listed documents exist. `validate` and `verify` evaluate the rules. A missing contract, a definition problem, a document that cannot be loaded, or any rule violation exits 1. The report is still printed.
+
+### Flags
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--json` | false | Emit structured JSON with `contract`, `passed`, `violations`, and `error` |
+
+### Example
+
+```sh
+keyseal validate production-app
+keyseal validate production-app --json
+```
+
+See [Configuration Reference](Configuration-Reference) for the `contracts` schema.
 
 ---
 

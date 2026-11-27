@@ -27,7 +27,7 @@ The Git-aware commands follow the same rule. `keyseal diff production/platform/a
 
 When you run `keyseal add`, the resulting file at `*.enc.yaml` is always ciphertext. Keyseal writes the plaintext starter document to a secure temporary file (mode `0600`), passes it to `sops encrypt --filename-override <target>`, and then atomically renames only the ciphertext output to the final path. The temporary file is removed immediately after.
 
-There is no command that writes plaintext to an `.enc.yaml` path - only `sops edit` (via `keyseal edit`) can modify the plaintext content, and it always re-encrypts on save.
+There is no command that writes plaintext to an `.enc.yaml` path. `keyseal edit` opens the document in SOPS, which re-encrypts on save. `clone`, `set`, `unset`, `generate`, and `import` change a document in memory and write only verified ciphertext. See the [Command Reference](Command-Reference).
 
 ## Age key resolution
 
@@ -51,7 +51,7 @@ Keyseal assumes you are working inside an existing Git repository. It does not c
 
 Git is the source of truth for:
 
-- Reviewing what changed: `keyseal status`, `keyseal status <logical-name>`, `keyseal diff`, `keyseal history`
+- Reviewing what changed: `keyseal status`, `keyseal status <logical-name>`, `keyseal diff`, `keyseal history`. `inspect`, `compare`, and `diff --semantic` report key state without showing values
 - Recording a change cleanly: `keyseal commit`, or `--commit` / `-m` on mutating commands
 - Restoring an older encrypted file: `keyseal rollback <logical-name> --to <commit>`
 - Syncing recipients from `.sops.yaml`: `keyseal updatekeys <logical-name>` or `keyseal updatekeys --all`
@@ -94,12 +94,12 @@ A read-only pre-flight check. It inspects `keyseal.yaml`, mutating-command SOPS 
 
 Checks include: config validity, whether SOPS recipients are real (not placeholder), whether the SOPS CLI is available for mutating commands, whether any `.enc.yaml` files are plaintext, whether every file decrypts with the library and validates, and whether output path settings are safe.
 
-Exit code is 0 if all checks pass or warn. Exit code is 1 if any check fails. See [Doctor](Doctor) for the full check reference.
+Exit code is 0 if all checks pass, warn, or are excluded. Exit code is 1 if any check fails. See [Doctor](Doctor) for the full check reference. `verify` and `validate` evaluate declarative contracts without printing values.
 
 ## What Keyseal does not do
 
 - **No access control.** Anyone with the age private key can decrypt all files that were encrypted with it. Keyseal does not add any layer of access restriction on top of that.
-- **No secret rotation.** Keyseal does not update, expire, or rotate values.
+- **No rotation service.** Keyseal does not expire credentials or rotate them on a schedule. `set`, `unset`, `generate`, and `import` can change individual keys without an editor.
 - **No secret server.** There is no daemon, API, or persistent process.
-- **No encryption implementation.** Keyseal uses the official SOPS Go decrypt library for read-only decrypt and the external SOPS CLI for mutation. If SOPS CLI is not installed, Keyseal cannot add, edit, or updatekeys, but render/exec/validation can still decrypt with age key material.
+- **No encryption implementation.** Keyseal uses the official SOPS Go decrypt library for read-only decrypt and the external SOPS CLI for mutation. If SOPS CLI is not installed, Keyseal cannot add, edit, updatekeys, clone, set, unset, generate, or import, but render, exec, inspect, compare, and validation can still decrypt with age key material.
 - **No Kubernetes, AWS, GCP, or Vault backend.** Keyseal works with age keys. It does not support cloud KMS or other backends that SOPS itself supports - though nothing prevents you from configuring SOPS to use those backends independently.

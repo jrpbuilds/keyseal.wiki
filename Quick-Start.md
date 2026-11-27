@@ -104,7 +104,7 @@ keyseal history production/platform/app
 keyseal history production/platform/app --oneline
 ```
 
-`status` stays focused on Keyseal-managed files. `diff` and `history` take logical names, not raw file paths.
+`status` stays focused on Keyseal-managed files. `diff` and `history` take logical names, not raw file paths. `diff --semantic`, `inspect`, and `compare` report key state without printing values. See the [Command Reference](Command-Reference).
 
 When you are ready to record the change:
 
@@ -187,6 +187,9 @@ keyseal doctor
 
 # when .sops.yaml recipients change later, sync encrypted files
 keyseal updatekeys --all --yes
+
+# change keys without an editor: clone, set, unset, generate, import
+# see the Command Reference for flags and examples
 
 # every time you need to use secrets locally
 keyseal exec production/platform/app -- your-command

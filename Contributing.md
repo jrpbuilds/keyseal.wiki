@@ -17,14 +17,21 @@ keyseal/
     repo/                     - logical name ↔ file path mapping, discovery
     schema/                   - secret document struct, parser, validator
     sopsconfig/               - .sops.yaml readiness inspection shared by doctor and updatekeys
+    contract/                 - declarative secret contracts: decode and value-free evaluation
+    mutate/                   - non-interactive document changes (clone, set, unset, generate, import)
+    observe/                  - value-free inspect and compare reports
+    secretfile/               - encrypted, placeholder, and plaintext classification
     sopsutil/                 - SOPS library decrypt + subprocess wrappers (encrypt/edit/updatekeys/version)
     templates/                - built-in starter documents
+    toolcheck/                - external binary probing
+    updatekeys/               - batch SOPS recipient sync
+    versionreq/               - requirements.keyseal and version --check
   examples/
     keyseal.yaml              - reference config
     .sops.yaml                - reference SOPS config
     production-platform-app.plaintext.yaml
   .github/workflows/
-    ci.yml                    - CI: fmt-check + test + build
+    ci.yml                    - CI: fmt-check, vet, test, test-race, vulncheck, build
     release.yml               - release: check + dist + GitHub release
   Makefile
   go.mod / go.sum
@@ -42,8 +49,15 @@ Each command is a file in `internal/cli/`:
 | `init.go` | `keyseal init` |
 | `add.go` | `keyseal add` |
 | `edit.go` | `keyseal edit` |
+| `clone.go` | `keyseal clone` |
+| `set.go` | `keyseal set` |
+| `unset.go` | `keyseal unset` |
+| `generate.go` | `keyseal generate` |
+| `import.go` | `keyseal import` |
 | `status.go` | `keyseal status` |
 | `diff.go` | `keyseal diff` |
+| `inspect.go` | `keyseal inspect` |
+| `compare.go` | `keyseal compare` |
 | `history.go` | `keyseal history` |
 | `commit.go` | `keyseal commit` |
 | `updatekeys.go` | `keyseal updatekeys` |
@@ -52,7 +66,10 @@ Each command is a file in `internal/cli/`:
 | `exec.go` | `keyseal exec` |
 | `doctor.go` | `keyseal doctor` |
 | `verify.go` | `keyseal verify` |
+| `validate.go` | `keyseal validate` |
 | `version.go` | `keyseal version` |
+
+Shared command wiring that is not its own subcommand lives in `mutation.go`, `report.go`, `scope_flags.go`, and `contract_eval.go`.
 
 Adding a new command means: add a file in `internal/cli/`, register it in `root.go`'s `Execute()` function, and put the business logic in an appropriate `internal/` package.
 
@@ -83,7 +100,7 @@ CI enforces formatting. Any PR with unformatted Go files will fail the `fmt-chec
 make check
 ```
 
-This runs `fmt-check`, `test`, and `build` in sequence. It is the same sequence CI runs before a release. If `make check` passes locally, the CI gate should pass too.
+This runs `fmt-check`, `vet`, `test`, `test-race`, `vulncheck`, and `build` in sequence. It is the same sequence CI runs. If `make check` passes locally, the CI gate should pass too.
 
 ## Adding a command
 
@@ -131,7 +148,7 @@ Tests for doctor checks are in `internal/cli/doctor_test.go` and `internal/docto
 
 ## Dependencies
 
-Keyseal depends on Cobra, YAML parsing, and the official SOPS Go module. Read-only decrypt uses the SOPS Go decrypt library; mutating encryption/edit/updatekeys workflows still use the external SOPS binary.
+Keyseal depends on Cobra, YAML parsing, and the official SOPS Go module. Read-only decrypt uses the SOPS Go decrypt library; mutating workflows (`add`, `edit`, `updatekeys`, `clone`, `set`, `unset`, `generate`, and `import`) still use the external SOPS binary.
 
 Run `make tidy` after changing `go.mod`.
 

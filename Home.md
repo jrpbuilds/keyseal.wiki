@@ -12,10 +12,12 @@ If you already use SOPS directly, Keyseal adds:
 - Structured secret documents with validation (`kind: env`, required fields, key format rules)
 - Git-aware status, diff, history, commit, and rollback flows for the encrypted files already in the repo
 - `updatekeys` - sync SOPS recipients from `.sops.yaml` across one or more encrypted files
-- `render` - decrypt one or more secrets and write a merged dotenv/JSON/YAML file in one step
+- `clone`, `set`, `unset`, `generate`, and `import` - change encrypted documents without an editor
+- `render` - decrypt one or more secrets and write a merged dotenv/JSON/YAML file in one step, including selected keys and `render --profile`
 - `exec` - inject secrets as environment variables into a subprocess without writing files
+- `inspect`, `compare`, and `diff --semantic` - report key state without showing values
 - `doctor` - pre-flight checks that catch placeholder recipients, plaintext files at encrypted paths, SOPS misconfiguration, Keyseal binary compatibility, and more
-- `verify` - strict CI checks that fail on doctor warnings as well as failures
+- `verify` and `validate` - strict checks, including declarative secret contracts, that do not print values
 - Optional `requirements.keyseal` so repositories fail closed on an older installed binary, plus `keyseal version --check` for bootstrap tooling
 
 ## What it is not
@@ -36,13 +38,13 @@ Git repo  →  keyseal.yaml  →  Keyseal workflow  →  SOPS-compatible crypto 
                           dotenv / JSON / YAML / subprocess env
 ```
 
-Your encrypted files live in the repository. Keyseal knows how to find them (by logical name), how to validate their structure (via schema), and how to produce usable output from them. Read-only decrypt uses the SOPS Go library; mutating encryption/edit/updatekeys operations still use the external SOPS CLI.
+Your encrypted files live in the repository. Keyseal knows how to find them (by logical name), how to validate their structure (via schema), and how to produce usable output from them. Read-only decrypt uses the SOPS Go library; commands that create, edit, or mutate encrypted files still use the external SOPS CLI.
 
 Git is also the source of truth for change review and rollback. `status`, `diff`, and `history` stay focused on Keyseal-managed files, `commit` stages only those files, and `rollback` restores one encrypted file from a previous Git commit.
 
 ## Current status
 
-Keyseal is production-ready. It was built to solve real production issues with Git-backed SOPS secret workflows, and that is the use case it is optimized for. The v1 `keyseal.yaml` configuration contract and `kind: env` secret document shape are stable. `render --profile` runs declarative render profiles from config. Only `kind: env` is supported.
+Keyseal is production-ready. It was built to solve real production issues with Git-backed SOPS secret workflows, and that is the use case it is optimized for. The v1 `keyseal.yaml` configuration and `kind: env` secret document shape are stable. `render --profile` runs declarative render profiles from config. Declarative `contracts` are checked by `doctor` and evaluated by `verify` and `validate`. Only `kind: env` is supported. Flag-level behavior is in the [Command Reference](Command-Reference).
 
 ## Navigation
 

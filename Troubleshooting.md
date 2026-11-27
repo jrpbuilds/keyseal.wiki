@@ -42,7 +42,7 @@ keyseal doctor
 
 ## `keyseal.yaml not found in <cwd>; run keyseal init first`
 
-Every command except `init` looks for `keyseal.yaml` in the current working directory. You are either in the wrong directory or the file does not exist.
+Config-backed commands look for `keyseal.yaml` in the current working directory. `init` creates that file. `help`, `keyseal --version`, and `keyseal version` (including `version --check`) do not load it. You are either in the wrong directory or the file does not exist.
 
 **Fix:**
 ```sh
@@ -345,14 +345,14 @@ Unstamped versions such as `dev` or CI stamps like `ci` fail closed whenever `re
 Each release archive contains the binary, `README.md`, and `LICENSE` in a top-level directory named after the archive. Extract with:
 
 ```sh
-tar xzf keyseal_v1.0.0_linux_amd64.tar.gz
-# produces: keyseal_v1.0.0_linux_amd64/keyseal
+tar xzf keyseal_v1.2.0_linux_amd64.tar.gz
+# produces: keyseal_v1.2.0_linux_amd64/keyseal
 ```
 
 Verify the checksum before using the binary:
 
 ```sh
-sha256sum -c keyseal_v1.0.0_checksums.txt --ignore-missing
+sha256sum -c keyseal_v1.2.0_checksums.txt --ignore-missing
 ```
 
 ---

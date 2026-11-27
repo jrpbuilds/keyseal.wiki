@@ -20,9 +20,9 @@ If you need to inspect the document schema before encrypting, read [Secret File 
 
 ## Is Keyseal production-ready?
 
-Yes. It was built to solve real production issues with Git-backed SOPS secret workflows, and the core workflow (init, add, edit, updatekeys, render, exec, doctor, verify) is production-ready. The v1 `keyseal.yaml` plus `kind: env` secret document contracts are stable.
+Yes. It was built to solve real production issues with Git-backed SOPS secret workflows, and the core workflow (init, add, edit, updatekeys, render, exec, doctor, verify) is production-ready. The v1 `keyseal.yaml` configuration and the `kind: env` secret document shape are stable.
 
-The `profiles` section of `keyseal.yaml` is not executed by any command yet. If you are depending on that feature, it is not available in the current implementation.
+`keyseal render --profile` runs the `profiles` section. Those render profiles are separate from `access_profiles`, which only choose which documents `doctor` and `verify` check. Declarative `contracts`, redacted `inspect` / `compare` / `diff --semantic`, and the non-interactive mutation commands are documented in the [Command Reference](Command-Reference) and [Configuration Reference](Configuration-Reference).
 
 ## Why not use Vault, AWS Secrets Manager, or similar?
 

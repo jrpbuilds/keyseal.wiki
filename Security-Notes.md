@@ -55,7 +55,7 @@ Keeping `SOPS_AGE_KEY` places inline private key material in the child process e
 
 ## Repo hygiene
 
-Git history is permanent. If a plaintext secret is ever committed - even in a commit that is later reverted - it remains in the repository's history. Doctor's plaintext detection (`schema.ParseYAMLDocument` succeeds + no SOPS metadata) helps catch this before it happens, but it only works for files currently on disk. It does not scan Git history.
+Git history is permanent. If a plaintext secret is ever committed - even in a commit that is later reverted - it remains in the repository's history. Doctor treats a non-empty file at an encrypted path with no top-level SOPS metadata as plaintext. The file does not have to parse as YAML. Detection only covers files currently on disk. It does not scan Git history.
 
 `keyseal rollback` restores a historical encrypted file into the working tree, but it does not rewrite history or remove a bad commit from the repository. If the problem was a plaintext commit, rollback is not enough on its own.
 
