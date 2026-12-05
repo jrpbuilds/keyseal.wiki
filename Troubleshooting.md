@@ -93,13 +93,15 @@ age: age1REPLACE_ME,age1RECOVERY_REPLACE_ME
 
 SOPS will not encrypt with these values. Doctor will flag them as failures.
 
-**Fix:** Replace with real age public keys:
+**Fix:** Replace with real age public keys (`age1pq1...` from modern `age-keygen`, or legacy `age1...`):
 
 ```sh
 # if you need to generate a key pair
 age-keygen -o ~/.config/sops/age/keys.txt
 # note the public key from the output, then edit .sops.yaml
 ```
+
+Modern `age-keygen` (age 1.4+) defaults to post-quantum hybrid keys. Legacy X25519 keys still work for decrypt and Keyseal identity checks; rotate/re-encrypt when you are ready ([PQ guidance](https://age-encryption.org/pq-warning)).
 
 ---
 

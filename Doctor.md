@@ -176,12 +176,14 @@ The check scans the raw file text for the pattern:
 
 **Why this matters:** SOPS will accept these as age recipients syntactically but they do not correspond to any real key. Files "encrypted" with placeholder recipients cannot be decrypted by anyone.
 
-**Remediation:** Replace every placeholder in `.sops.yaml` with a real age public key:
+**Remediation:** Replace every placeholder in `.sops.yaml` with a real age public key (`age1pq1...` from modern `age-keygen`, or legacy `age1...`):
 ```sh
 # generate a new key pair
 age-keygen -o ~/.config/sops/age/keys.txt
 # the public key is printed; paste it into .sops.yaml
 ```
+
+Doctor does not warn that legacy `age1...` recipients are non-PQ; it only flags placeholder recipients.
 
 ---
 

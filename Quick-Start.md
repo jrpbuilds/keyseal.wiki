@@ -7,7 +7,7 @@ This walks through a developer/admin setup: initializing a repo, adding an encry
 For this developer/admin walkthrough you need:
 - `keyseal` installed and on your `PATH`
 - external `sops` installed and on your `PATH`
-- age key material; generate a key with `age-keygen` if you do not have one
+- age key material; generate a key with `age-keygen` if you do not have one (modern `age-keygen` defaults to post-quantum keys — see below)
 
 ---
 
@@ -39,18 +39,19 @@ The generated `.sops.yaml` contains placeholder age recipients (`age1REPLACE_ME`
 ```sh
 # generate a key if you need one
 age-keygen -o ~/.config/sops/age/keys.txt
-# the public key is printed to stdout, e.g.:
-# Public key: age1abc123...
+# the public key is printed to stdout
 ```
 
-Edit `.sops.yaml` and replace the placeholder values:
+Modern `age-keygen` (age 1.4+) defaults to post-quantum hybrid keys. Public keys look like `age1pq1...` and private keys use the `AGE-SECRET-KEY-PQ-1...` prefix. Legacy X25519 keys (`age1...` / `AGE-SECRET-KEY-1...`) still work for decrypt and Keyseal identity checks. If you still encrypt with legacy keys, plan a re-encrypt/rotation when you are ready; see [age and post-quantum cryptography](https://age-encryption.org/pq-warning).
+
+Edit `.sops.yaml` and replace the placeholder values with your real public keys (`age1pq1...` or legacy `age1...`):
 
 ```yaml
 creation_rules:
   - path_regex: production/.*\.enc\.yaml$
-    age: age1abc123...,age1recovery456...
+    age: age1pq1abc123...,age1pq1recovery456...
   - path_regex: staging/.*\.enc\.yaml$
-    age: age1abc123...,age1recovery456...
+    age: age1pq1abc123...,age1pq1recovery456...
 ```
 
 If your age private key is not in SOPS's default location, set it in `keyseal.yaml`:

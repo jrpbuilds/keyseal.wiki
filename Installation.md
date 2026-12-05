@@ -30,6 +30,8 @@ age --version
 age-keygen -o ~/.config/sops/age/keys.txt
 ```
 
+Modern `age-keygen` (age 1.4+) defaults to post-quantum hybrid keys (`age1pq1...` / `AGE-SECRET-KEY-PQ-1...`). Legacy X25519 keys still decrypt and work with Keyseal. See [age and post-quantum cryptography](https://age-encryption.org/pq-warning) for rotation guidance.
+
 ### Production/server/CI/deploy machine
 
 Required:
